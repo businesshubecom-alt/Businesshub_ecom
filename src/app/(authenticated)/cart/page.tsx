@@ -1,0 +1,11 @@
+import type { Metadata } from "next";
+import { CartClient } from "@/components/pages/CartClient";
+
+export const metadata: Metadata = {
+  title: "Your cart — Bznesshub",
+  robots: { index: false },
+};
+
+export default function CartPage() {
+  return <CartClient />;
+}
