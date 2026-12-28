@@ -1,0 +1,85 @@
+import { z } from "zod";
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const registerSchema = z
+  .object({
+    fullName: z.string().trim().min(2, "Enter your full name").max(100),
+    email: z.string().trim().email("Enter a valid email address"),
+    phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
+    referralCode: z.string().trim().max(32).optional().or(z.literal("")),
+    password: z.string().min(8, "Password must be at least 8 characters").max(72),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export const otpSchema = z.object({
+  otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit OTP code"),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+});
+
+export const addressSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter recipient name").max(100),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number"),
+  line1: z.string().trim().min(3, "Enter street address").max(200),
+  line2: z.string().trim().max(200).optional().or(z.literal("")),
+  city: z.string().trim().min(2, "Enter city").max(80),
+  state: z.string().trim().min(2, "Enter state").max(80),
+  pincode: z.string().trim().regex(/^\d{6}$/, "Enter a 6-digit PIN code"),
+});
+
+export const vendorProductSchema = z.object({
+  name: z.string().trim().min(2, "Enter product name").max(160),
+  categoryId: z.string().min(1, "Select a category"),
+  brandId: z.string().min(1, "Select a brand"),
+  sku: z.string().trim().min(2, "Enter a SKU code").max(40),
+  priceRupees: z.coerce.number().min(1, "Price must be at least ₹1"),
+  discountPercent: z.coerce.number().min(0).max(90),
+  stock: z.coerce.number().int().min(0, "Stock cannot be negative"),
+  deliveryChargeRupees: z.coerce.number().min(0),
+  estimatedDeliveryDays: z.string().trim().min(1, "Enter delivery ETA"),
+  description: z.string().trim().min(10, "Describe the product (min 10 chars)"),
+});
+
+export const bankDetailsSchema = z.object({
+  accountHolderName: z.string().trim().min(2, "Enter account holder name"),
+  accountNumber: z.string().trim().min(8, "Enter valid account number").max(20),
+  ifscCode: z.string().trim().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Enter valid 11-character IFSC code"),
+  bankName: z.string().trim().min(2, "Enter bank name"),
+  upiId: z.string().trim().optional().or(z.literal("")),
+});
+
+export const withdrawalRequestSchema = z.object({
+  sourceBucket: z.enum(["withdrawableCommission", "vendorEarnings"]),
+  amountRupees: z.coerce.number().min(100, "Minimum withdrawal amount is ₹100"),
+});
+
+export const commissionConfigSchema = z
+  .object({
+    level1Percent: z.coerce.number().min(0).max(50),
+    level2Percent: z.coerce.number().min(0).max(50),
+    level3Percent: z.coerce.number().min(0).max(50),
+    lockDays: z.coerce.number().int().min(0).max(90),
+  })
+  .refine((v) => v.level1Percent + v.level2Percent + v.level3Percent === 20, {
+    message: "Total 3-level commission must equal 20% (default 10% + 5% + 5%)",
+    path: ["level3Percent"],
+  });
+
+export const contestSchema = z.object({
+  title: z.string().trim().min(3, "Enter contest title"),
+  contestType: z.enum(["daily_order_draw", "top_referrer", "special_product_buyer"]),
+  prizeDescription: z.string().trim().min(3, "Describe the prize"),
+  prizeAmountRupees: z.coerce.number().min(1),
+  eligibilityRule: z.string().trim().min(5, "Specify eligibility rule"),
+  contestDate: z.string().min(4, "Select contest date"),
+});
