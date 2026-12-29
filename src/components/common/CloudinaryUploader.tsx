@@ -11,6 +11,7 @@ export function CloudinaryUploader({
   folder,
   multiple = false,
   maxImages = 5,
+  allowPdf = false,
   value,
   onChange,
   label = "Upload images",
@@ -18,6 +19,7 @@ export function CloudinaryUploader({
   folder: string;
   multiple?: boolean;
   maxImages?: number;
+  allowPdf?: boolean;
   value: UploadedImage[];
   onChange: (images: UploadedImage[]) => void;
   label?: string;
@@ -33,7 +35,7 @@ export function CloudinaryUploader({
       const uploaded: UploadedImage[] = [];
       for (let i = 0; i < allowed.length; i++) {
         setProgress(10);
-        const img = await uploadToCloudinary(allowed[i]!, folder, (pct) => setProgress(pct));
+        const img = await uploadToCloudinary(allowed[i]!, folder, (pct) => setProgress(pct), { allowPdf });
         uploaded.push(img);
       }
       onChange(multiple ? [...value, ...uploaded].slice(0, maxImages) : uploaded);
@@ -64,7 +66,7 @@ export function CloudinaryUploader({
           <span>{progress !== null ? `Uploading (${progress}%)…` : label}</span>
           <input
             type="file"
-            accept="image/*"
+            accept={allowPdf ? "image/*,application/pdf" : "image/*"}
             multiple={multiple}
             className="hidden"
             disabled={progress !== null || (multiple && value.length >= maxImages)}

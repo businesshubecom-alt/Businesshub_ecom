@@ -34,12 +34,19 @@ export async function uploadToCloudinary(
   file: File,
   folder: string,
   onProgress?: (percent: number) => void,
+  options?: { allowPdf?: boolean },
 ): Promise<UploadedImage> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Please select a valid image file (PNG, JPG, WebP).");
+  const isImage = file.type.startsWith("image/");
+  const isPdf = file.type === "application/pdf";
+  if (!isImage && !(options?.allowPdf && isPdf)) {
+    throw new Error(
+      options?.allowPdf
+        ? "Please select a valid image (PNG, JPG, WebP) or PDF file."
+        : "Please select a valid image file (PNG, JPG, WebP).",
+    );
   }
   if (file.size > 5 * 1024 * 1024) {
-    throw new Error("Image must be smaller than 5 MB.");
+    throw new Error("File must be smaller than 5 MB.");
   }
 
   if (isMockApiMode() || !process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME) {
@@ -52,7 +59,11 @@ export async function uploadToCloudinary(
     };
   }
 
-  const sig = await apiPost<CloudinarySignatureResponse>("/uploads/cloudinary-signature", { folder });
+  const sigRes = await apiPost<{ success: boolean; data: CloudinarySignatureResponse }>(
+    "/uploads/cloudinary-signature",
+    { folder },
+  );
+  const sig = sigRes.data;
   const formData = new FormData();
   formData.append("file", file);
   formData.append("api_key", sig.apiKey);
@@ -61,8 +72,9 @@ export async function uploadToCloudinary(
   formData.append("folder", sig.folder);
 
   const cloudName = sig.cloudName || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const resourceType = isPdf ? "raw" : "image";
   const response = await axios.post<{ secure_url: string; public_id: string }>(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+    `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
     formData,
     {
       onUploadProgress: (evt) => {
