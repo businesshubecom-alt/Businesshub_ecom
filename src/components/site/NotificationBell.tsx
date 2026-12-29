@@ -76,13 +76,13 @@ export function NotificationBell({ className }: { className?: string }) {
       <PopoverTrigger
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         className={cn(
-          "relative flex size-9 items-center justify-center rounded-full border border-transparent transition-all duration-200 hover:scale-105 hover:border-white/15 hover:bg-white/12 active:scale-95",
+          "relative flex size-9 items-center justify-center rounded-[var(--radius-button)] border border-transparent text-white transition-all duration-200 hover:border-blush/25 hover:bg-royal/75 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-ink",
           className,
         )}
       >
         <Bell className="size-5" />
         {unread > 0 ? (
-          <span className="absolute -top-0.5 -right-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-foreground">
+          <span className="absolute -top-0.5 -right-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-crimson px-1 text-[10px] font-bold text-white">
             {unread > 99 ? "99+" : unread}
           </span>
         ) : null}

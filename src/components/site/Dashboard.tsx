@@ -80,9 +80,9 @@ export function DashboardShell({
         className={cn(
           itemBase,
           admin
-            ? "text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+            ? "text-white/75 hover:bg-white/10 hover:text-white"
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          active && (admin ? "bg-brand !text-brand-foreground hover:bg-brand" : "bg-primary !text-primary-foreground hover:bg-primary"),
+          active && (admin ? "bg-crimson !text-white hover:bg-crimson" : "bg-crimson !text-white hover:bg-crimson"),
         )}
       >
         <n.icon className="size-4 shrink-0" />
@@ -95,11 +95,11 @@ export function DashboardShell({
       <aside
         className={cn(
           "sticky top-0 hidden h-screen flex-col gap-1 overflow-y-auto p-4 lg:flex",
-          admin ? "bg-primary text-primary-foreground" : "border-r bg-card",
+          admin ? "bg-ink text-white" : "border-r bg-card",
         )}
       >
         <Logo className="mb-1 px-2" />
-        <p className={cn("mb-4 px-2 text-xs font-semibold tracking-wider uppercase", admin ? "text-brand" : "text-muted-foreground")}>
+        <p className={cn("mb-4 px-2 text-xs font-semibold tracking-wider uppercase", admin ? "text-blush" : "text-muted-foreground")}>
           {admin ? "Super Admin" : "Seller Central"}
         </p>
         {links}
@@ -108,7 +108,7 @@ export function DashboardShell({
         <header
           className={cn(
             "sticky top-0 z-30 flex items-center gap-3 px-4 py-2.5",
-            admin ? "border-b bg-card" : "bg-primary text-primary-foreground",
+            admin ? "border-b bg-card" : "bg-ink text-white",
           )}
         >
           <Logo className="lg:hidden" />
@@ -124,7 +124,7 @@ export function DashboardShell({
         <nav
           className={cn(
             "flex gap-1 overflow-x-auto px-3 py-2 lg:hidden",
-            admin ? "bg-primary text-primary-foreground" : "border-b bg-card",
+            admin ? "bg-ink text-white" : "border-b bg-card",
           )}
         >
           {links}

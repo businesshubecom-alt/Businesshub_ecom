@@ -32,8 +32,14 @@ import {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn("flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight", className)}>
-      <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground">
+    <Link
+      href="/"
+      className={cn(
+        "flex shrink-0 items-center gap-2 rounded-[var(--radius-button)] text-lg font-extrabold tracking-tight focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-ink",
+        className,
+      )}
+    >
+      <span className="flex size-8 items-center justify-center rounded-[var(--radius-button)] bg-linear-to-b from-[#FF2A42] to-[#D90019] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_4px_12px_rgba(255,0,30,0.35)]">
         <ShoppingBag className="size-4.5" />
       </span>
       Bznesshub
@@ -91,11 +97,26 @@ export function StatusBadge({ status, text }: { status: string; text?: string })
 }
 
 export function Stars({ value, count }: { value: number; count?: number }) {
+  const filledStars = Math.round(value);
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-      <Star className={cn("size-3.5", value > 0 ? "fill-brand text-brand" : "text-muted-foreground")} />
-      {value > 0 ? value.toFixed(1) : "No ratings"}
-      {count !== undefined && count > 0 ? <span>({count})</span> : null}
+    <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
+      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Star
+            key={star}
+            className={cn(
+              "size-3.5 shrink-0",
+              value > 0 && star <= filledStars
+                ? "fill-royal text-royal"
+                : "fill-transparent text-[#CEB8B0]",
+            )}
+          />
+        ))}
+      </span>
+      <span className="font-semibold text-foreground">{value > 0 ? value.toFixed(1) : "No ratings"}</span>
+      {count !== undefined && count > 0 ? (
+        <span className="text-muted-foreground">({count})</span>
+      ) : null}
     </span>
   );
 }
@@ -125,10 +146,10 @@ export function EmptyState({
 
 export function StatCard({ icon: Icon, name, value, hint }: { icon: LucideIcon; name: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-md">
+    <div className="rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)]">
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-medium text-muted-foreground">{name}</p>
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blush text-royal">
           <Icon className="size-4" />
         </span>
       </div>
