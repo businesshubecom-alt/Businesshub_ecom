@@ -41,24 +41,47 @@ import {
   mockWithdrawals,
 } from "@/services/mocks/db";
 
+const DEMO_PASSWORDS: Record<string, string> = {
+  "customer@bznesshub.com": "Customer@12345",
+  "vendor@bznesshub.com": "Vendor@12345",
+  "admin@bznesshub.com": "Admin@12345",
+};
+
 let seedPromise: Promise<void> | null = null;
+
+async function ensureDemoUsersAndWallets() {
+  for (const u of mockUsers) {
+    const exists = await UserModel.exists({ $or: [{ id: u.id }, { email: u.email.toLowerCase() }] });
+    if (!exists) {
+      await UserModel.create({
+        ...u,
+        email: u.email.toLowerCase(),
+        passwordHash: await hashPassword(DEMO_PASSWORDS[u.email] ?? "Password@123"),
+        isActive: true,
+        isBlocked: false,
+        wishlistIds: u.id === "user-cust-1" ? ["prod-1", "prod-3"] : [],
+      });
+    }
+
+    const walletExists = await WalletModel.exists({ userId: u.id });
+    if (!walletExists) {
+      await WalletModel.create({
+        ...mockWalletBalances,
+        userId: u.id,
+      });
+    }
+  }
+}
 
 async function runSeed() {
   await connectToDatabase();
+  await ensureDemoUsersAndWallets();
+
   const existingCategories = await CategoryModel.countDocuments();
   if (existingCategories > 0) return;
 
-  const defaultHash = hashPassword("Password@123");
-
   await CategoryModel.insertMany(mockCategories);
   await BrandModel.insertMany(mockBrands);
-  await UserModel.insertMany(
-    mockUsers.map((u) => ({
-      ...u,
-      passwordHash: defaultHash,
-      wishlistIds: u.id === "user-cust-1" ? ["prod-1", "prod-3"] : [],
-    })),
-  );
   await AddressModel.insertMany(mockAddresses);
   await VendorModel.insertMany(mockVendors);
   await ProductModel.insertMany(mockProducts);
@@ -69,11 +92,6 @@ async function runSeed() {
   await ReferralModel.insertMany(mockReferralNodes);
   await CommissionConfigModel.create({ key: "default", ...mockCommissionRule });
   await CommissionRecordModel.insertMany(mockCommissions);
-  await WalletModel.insertMany([
-    mockWalletBalances,
-    { ...mockWalletBalances, userId: "user-vendor-1" },
-    { ...mockWalletBalances, userId: "user-admin-1" },
-  ]);
   await WalletTransactionModel.insertMany(mockWalletTransactions);
   await WithdrawalModel.insertMany(mockWithdrawals);
   await SettlementModel.insertMany(mockVendorSettlements);

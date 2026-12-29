@@ -171,6 +171,11 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                     <p className="text-xs font-normal text-muted-foreground">{user.email}</p>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  {user.role === "customer" ? (
+                    <DropdownMenuItem asChild>
+                      <Link href="/customer/dashboard"><LayoutDashboard /> Customer Dashboard</Link>
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem asChild>
                     <Link href="/account"><UserIcon /> My Profile</Link>
                   </DropdownMenuItem>
@@ -188,7 +193,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                   </DropdownMenuItem>
                   {(user.roles.includes("vendor") || user.role === "vendor") ? (
                     <DropdownMenuItem asChild>
-                      <Link href="/vendor"><LayoutDashboard /> Vendor Dashboard</Link>
+                      <Link href="/vendor/dashboard"><LayoutDashboard /> Vendor Dashboard</Link>
                     </DropdownMenuItem>
                   ) : (
                     <DropdownMenuItem asChild>
@@ -197,7 +202,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                   )}
                   {(user.roles.includes("admin") || user.role === "admin") ? (
                     <DropdownMenuItem asChild>
-                      <Link href="/admin"><ShieldCheck /> Admin Dashboard</Link>
+                      <Link href="/admin/dashboard"><ShieldCheck /> Admin Dashboard</Link>
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuSeparator />

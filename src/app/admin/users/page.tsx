@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { adminService } from "@/services/admin.service";
-import type { AccountStatus, User, UserRole } from "@/types";
-import { fmtDate } from "@/utils/format";
+import { authService } from "@/services/auth.service";
+import type { User, UserRole } from "@/types";
+import { errMsg, fmtDate } from "@/utils/format";
 import { DataTable } from "@/components/common/DataTable";
 import { PageHeader } from "@/components/common/States";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -17,29 +17,39 @@ export default function AdminUsersPage() {
 
   const load = async () => {
     setLoading(true);
-    setUsers(await adminService.listUsers());
-    setLoading(false);
+    try {
+      setUsers(await authService.listUsersAdmin());
+    } catch (error) {
+      toast.error(errMsg(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     void load();
   }, []);
 
-  const updateStatus = async (id: string, status: AccountStatus) => {
-    await adminService.updateUser(id, { status });
-    toast.success(`User marked ${status}`);
-    await load();
-  };
-
-  const updateRole = async (id: string, role: UserRole) => {
-    await adminService.updateUser(id, { role });
-    toast.success(`User role updated to ${role}`);
-    await load();
+  const updateUser = async (
+    id: string,
+    patch: { isActive?: boolean; isBlocked?: boolean; role?: UserRole },
+    successMsg: string,
+  ) => {
+    try {
+      await authService.updateUserStatusAdmin(id, patch);
+      toast.success(successMsg);
+      await load();
+    } catch (error) {
+      toast.error(errMsg(error));
+    }
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="User Management" description="Manage customer accounts, activation status, and role assignments" />
+      <PageHeader
+        title="User Management"
+        description="Manage MongoDB user accounts, active/blocked status, and role assignments"
+      />
 
       <DataTable<User>
         rows={users}
@@ -55,11 +65,13 @@ export default function AdminUsersPage() {
               </div>
             ),
           },
-          { header: "Referral Code", cell: (u) => <span className="font-mono text-xs">{u.referralCode}</span> },
           {
             header: "Role",
             cell: (u) => (
-              <Select value={u.role} onValueChange={(v) => void updateRole(u.id, v as UserRole)}>
+              <Select
+                value={u.role}
+                onValueChange={(v) => void updateUser(u.id, { role: v as UserRole }, `Role updated to ${v}`)}
+              >
                 <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="customer">Customer</SelectItem>
@@ -73,16 +85,43 @@ export default function AdminUsersPage() {
           { header: "Joined", cell: (u) => fmtDate(u.createdAt) },
           {
             header: "Actions",
-            cell: (u) =>
-              u.status === "active" ? (
-                <Button size="sm" variant="outline" onClick={() => void updateStatus(u.id, "inactive")}>
-                  Deactivate
-                </Button>
-              ) : (
-                <Button size="sm" onClick={() => void updateStatus(u.id, "active")}>
-                  Activate
-                </Button>
-              ),
+            cell: (u) => (
+              <div className="flex flex-wrap gap-1.5">
+                {u.isActive !== false ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void updateUser(u.id, { isActive: false }, "User deactivated")}
+                  >
+                    Deactivate
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => void updateUser(u.id, { isActive: true }, "User activated")}
+                  >
+                    Activate
+                  </Button>
+                )}
+                {u.isBlocked ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void updateUser(u.id, { isBlocked: false }, "User unblocked")}
+                  >
+                    Unblock
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => void updateUser(u.id, { isBlocked: true }, "User blocked")}
+                  >
+                    Block
+                  </Button>
+                )}
+              </div>
+            ),
           },
         ]}
       />

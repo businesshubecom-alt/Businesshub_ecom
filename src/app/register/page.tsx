@@ -6,31 +6,30 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { Eye, EyeOff } from "lucide-react";
 import type { z } from "zod";
 import { useAppDispatch } from "@/hooks";
-import { authService } from "@/services/auth.service";
-import { hydrateSession } from "@/store/slices/authSlice";
+import { registerUser } from "@/store/slices/authSlice";
+import { fetchCart } from "@/store/slices/cartSlice";
 import { registerSchema } from "@/validations/schemas";
-import { errMsg } from "@/utils/format";
 import { BrandLogo } from "@/components/common/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type RegisterValues = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const [step, setStep] = useState<"form" | "otp">("form");
-  const [pendingEmail, setPendingEmail] = useState("");
-  const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
     setValue,
+    watch,
     handleSubmit,
     formState: { errors },
   } = useForm<RegisterValues>({
@@ -39,6 +38,7 @@ export default function RegisterPage() {
       fullName: "",
       email: "",
       phone: "",
+      role: "customer",
       referralCode: "",
       password: "",
       confirmPassword: "",
@@ -53,109 +53,102 @@ export default function RegisterPage() {
   const onSubmit = async (values: RegisterValues) => {
     setBusy(true);
     try {
-      const res = await authService.register({
-        fullName: values.fullName,
-        email: values.email,
-        phone: values.phone,
-        password: values.password,
-        ...(values.referralCode ? { referralCode: values.referralCode } : {}),
-      });
-      setPendingEmail(res.email);
-      setStep("otp");
-      toast.success("Account created! Enter the 6-digit OTP to verify.");
-    } catch (error) {
-      toast.error(errMsg(error));
-    } finally {
-      setBusy(false);
-    }
-  };
+      const res = await dispatch(
+        registerUser({
+          fullName: values.fullName,
+          email: values.email,
+          phone: values.phone,
+          role: values.role,
+          password: values.password,
+          ...(values.referralCode ? { referralCode: values.referralCode } : {}),
+        }),
+      );
+        if (registerUser.fulfilled.match(res)) {
+          await dispatch(fetchCart()).catch(() => { });
+          toast.success(`Account created! Welcome, ${res.payload.user.fullName}`);
+          router.push(res.payload.user.role === "vendor" ? "/vendor/dashboard" : "/customer/dashboard");
+        } else {
+          toast.error(String(res.payload ?? "Registration failed"));
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
 
-  const verifyOtp = async () => {
-    if (otp.length !== 6) {
-      toast.error("Please enter the 6-digit OTP");
-      return;
-    }
-    setBusy(true);
-    try {
-      await authService.verifyOtp({ email: pendingEmail, otp });
-      await dispatch(hydrateSession());
-      toast.success("Email & phone verified! Welcome to Bzness Hub.");
-      router.push("/");
-    } catch (error) {
-      toast.error(errMsg(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-xl sm:p-8">
-        <div className="mb-6 flex justify-center">
-          <BrandLogo tone="dark" />
-        </div>
-
-        {step === "form" ? (
-          <>
-            <h1 className="text-center text-xl font-bold text-secondary">Create your Bzness Hub account</h1>
-            <p className="mt-1 text-center text-xs text-muted-foreground">
-              Enter a referral code if invited by a partner
-            </p>
-            <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="mt-5 space-y-3.5">
-              <div className="space-y-1">
-                <Label htmlFor="fullName">Full Name</Label>
-                <Input id="fullName" {...register("fullName")} />
-                {errors.fullName ? <p className="text-xs text-destructive">{errors.fullName.message}</p> : null}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" {...register("email")} />
-                {errors.email ? <p className="text-xs text-destructive">{errors.email.message}</p> : null}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="phone">Mobile Number</Label>
-                <Input id="phone" inputMode="numeric" placeholder="9876543210" {...register("phone")} />
-                {errors.phone ? <p className="text-xs text-destructive">{errors.phone.message}</p> : null}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="referralCode">Referral Code (Optional)</Label>
-                <Input id="referralCode" placeholder="e.g. BZH-AARAV50" {...register("referralCode")} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" {...register("password")} />
-                {errors.password ? <p className="text-xs text-destructive">{errors.password.message}</p> : null}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
-                <Input id="confirmPassword" type="password" {...register("confirmPassword")} />
-                {errors.confirmPassword ? <p className="text-xs text-destructive">{errors.confirmPassword.message}</p> : null}
-              </div>
-              <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Creating account..." : "Register & Send OTP"}
-              </Button>
-            </form>
-          </>
-        ) : (
-          <div className="space-y-4 text-center">
-            <h1 className="text-xl font-bold text-secondary">Verify OTP</h1>
-            <p className="text-sm text-muted-foreground">
-              Enter the 6-digit verification code sent to <strong>{pendingEmail}</strong>.
-            </p>
-            <div className="flex justify-center py-2">
-              <InputOTP maxLength={6} value={otp} onChange={setOtp}>
-                <InputOTPGroup>
-                  {[0, 1, 2, 3, 4, 5].map((idx) => (
-                    <InputOTPSlot key={idx} index={idx} />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
-            <Button type="button" className="w-full" disabled={busy} onClick={() => void verifyOtp()}>
-              {busy ? "Verifying..." : "Verify & Continue"}
-            </Button>
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-secondary px-4 py-10">
+        <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-xl sm:p-8">
+          <div className="mb-6 flex justify-center">
+            <BrandLogo tone="dark" />
           </div>
-        )}
+          <h1 className="text-center text-xl font-bold text-secondary">Create your Bzness Hub account</h1>
+          <p className="mt-1 text-center text-xs text-muted-foreground">
+            Register as a Customer or Vendor
+          </p>
+
+        <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="mt-5 space-y-3.5">
+                <div className="space-y-1">
+                  <Label htmlFor="role">Account Type</Label>
+                  <Select
+                    value={watch("role")}
+                    onValueChange={(v) => setValue("role", v as "customer" | "vendor")}
+                  >
+                  <SelectTrigger id="role"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="customer">Customer</SelectItem>
+                    <SelectItem value="vendor">Vendor</SelectItem>
+                  </SelectContent>
+                </Select>
+            </div>
+          <div className="space-y-1">
+            <Label htmlFor="fullName">Full Name</Label>
+            <Input id="fullName" {...register("fullName")} />
+            {errors.fullName ? <p className="text-xs text-destructive">{errors.fullName.message}</p> : null}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" {...register("email")} />
+            {errors.email ? <p className="text-xs text-destructive">{errors.email.message}</p> : null}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="phone">Mobile Number</Label>
+            <Input id="phone" inputMode="numeric" placeholder="9876543210" {...register("phone")} />
+            {errors.phone ? <p className="text-xs text-destructive">{errors.phone.message}</p> : null}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="referralCode">Referral Code (Optional)</Label>
+            <Input id="referralCode" placeholder="e.g. BZH-AARAV50" {...register("referralCode")} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="password">Password</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Min 8 chars, upper, lower, number, symbol"
+                className="pr-10"
+                {...register("password")}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-secondary"
+              >
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+            {errors.password ? <p className="text-xs text-destructive">{errors.password.message}</p> : null}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="confirmPassword">Confirm Password</Label>
+            <Input id="confirmPassword" type={showPassword ? "text" : "password"} {...register("confirmPassword")} />
+            {errors.confirmPassword ? <p className="text-xs text-destructive">{errors.confirmPassword.message}</p> : null}
+          </div>
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? "Creating account..." : "Create Account"}
+          </Button>
+        </form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Already registered?{" "}
@@ -164,6 +157,6 @@ export default function RegisterPage() {
           </Link>
         </p>
       </div>
-    </div>
+    </div >
   );
 }

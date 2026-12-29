@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commissionConfigSchema } from "@/validations/schemas";
-import { authService } from "@/services/auth.service";
 import { orderService } from "@/services/order.service";
 import { walletService } from "@/services/wallet.service";
 import { withdrawalService } from "@/services/withdrawal.service";
 import { mockAddresses, mockCartItems } from "@/services/mocks/db";
+import { setMockCurrentUserByRole } from "@/services/mocks/store";
 
 describe("Bzness Hub marketplace rules", () => {
   beforeEach(() => {
@@ -33,7 +33,7 @@ describe("Bzness Hub marketplace rules", () => {
   });
 
   it("splits multi-vendor cart items into separate vendor sub-orders on checkout", async () => {
-    await authService.loginAsRole("customer");
+    setMockCurrentUserByRole("customer");
     const order = await orderService.createOrder({
       address: mockAddresses[0]!,
       items: mockCartItems,
@@ -47,7 +47,7 @@ describe("Bzness Hub marketplace rules", () => {
   });
 
   it("keeps wallet buckets segregated and blocks withdrawal exceeding selected bucket", async () => {
-    await authService.loginAsRole("customer");
+    setMockCurrentUserByRole("customer");
     const wallet = await walletService.getMyWallet();
     expect(wallet.balances.referralRewardCreditPaise).toBe(10000);
     expect(wallet.balances.withdrawableCommissionPaise).toBe(14990);
