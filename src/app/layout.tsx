@@ -4,27 +4,18 @@ import "../styles.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "Bznesshub — Shop from trusted independent sellers",
+  title: "Bzness Hub — Multi-Vendor Marketplace",
   description:
-    "Bznesshub is a multi-vendor marketplace where customers shop and independent sellers grow their business.",
-  authors: [{ name: "Bznesshub" }],
+    "Shop multi-vendor offers from verified Indian sellers, earn referral credits, and grow with Bzness Hub.",
+  authors: [{ name: "Bzness Hub" }],
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
-  },
-  openGraph: {
-    title: "Bznesshub — Shop from trusted independent sellers",
-    description:
-      "Bznesshub is a multi-vendor marketplace where customers shop and independent sellers grow their business.",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
   },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -33,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>
