@@ -98,6 +98,21 @@ export const adminService = {
     return res.data;
   },
 
+  async approveVendor(id: string): Promise<Vendor> {
+    const res = await apiPatch<ApiResponse<Vendor>>(`/admin/vendors/${id}/approve`);
+    return res.data;
+  },
+
+  async rejectVendor(id: string, reason: string): Promise<Vendor> {
+    const res = await apiPatch<ApiResponse<Vendor>>(`/admin/vendors/${id}/reject`, { reason });
+    return res.data;
+  },
+
+  async suspendVendor(id: string, suspend: boolean, reason?: string): Promise<Vendor> {
+    const res = await apiPatch<ApiResponse<Vendor>>(`/admin/vendors/${id}/suspend`, { suspend, reason });
+    return res.data;
+  },
+
   async listAllProducts(): Promise<MasterProduct[]> {
     if (isMockApiMode()) return getMockDb().products;
     const res = await apiGet<ApiResponse<MasterProduct[]>>("/admin/products");

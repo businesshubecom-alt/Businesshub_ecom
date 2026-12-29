@@ -1,6 +1,80 @@
-import { apiGet, apiPatch, apiPost, isMockApiMode } from "@/lib/api";
-import type { ApiResponse, Vendor, VendorBankDetails, VendorSettlement } from "@/types";
+import { apiGet, apiPatch, apiPost, apiPut, isMockApiMode } from "@/lib/api";
+import type {
+  ApiResponse,
+  User,
+  Vendor,
+  VendorAccountStatus,
+  VendorBankDetails,
+  VendorKycDocument,
+  VendorKycStatus,
+  VendorNotification,
+  VendorSettlement,
+  VendorSubOrder,
+} from "@/types";
 import { getMockCurrentUser, getMockDb, saveMockDb } from "./mocks/store";
+
+export interface VendorRegisterPayload {
+  fullName: string;
+  email: string;
+  phone: string;
+  businessName: string;
+  businessType: string;
+  businessAddress: string;
+  city: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface VendorLoginResponse {
+  user: User;
+  vendor: Vendor | null;
+  redirectTo: string;
+}
+
+export interface VendorAccountStatusResponse {
+  vendorId: string;
+  storeName: string;
+  accountStatus: VendorAccountStatus;
+  kycStatus: VendorKycStatus;
+  approvalStatus: string;
+  rejectionReason: string | null;
+  approvedAt: string | null;
+  rejectedAt: string | null;
+}
+
+export interface VendorDashboardResponse {
+  vendor: Vendor;
+  metrics: {
+    totalProducts: number;
+    activeProducts: number;
+    pendingProducts: number;
+    totalOrders: number;
+    pendingOrders: number;
+    completedOrders: number;
+    totalSalesPaise: number;
+    vendorEarningsPaise: number;
+    pendingSettlementsPaise: number;
+    unreadNotifications: number;
+  };
+  recentOrders: VendorSubOrder[];
+  settlements: VendorSettlement[];
+}
+
+export interface VendorKycPayload {
+  storeName: string;
+  businessType: string;
+  panNumber: string;
+  gstNumber?: string | undefined;
+  address: string;
+  city: string;
+  storeDescription: string;
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  bankName: string;
+  upiId?: string | undefined;
+  kycDocuments?: VendorKycDocument[];
+}
 
 export const vendorService = {
   async listPublic(): Promise<Vendor[]> {
@@ -105,5 +179,47 @@ export const vendorService = {
     }
     const res = await apiPost<ApiResponse<Vendor>>("/vendors/apply", input);
     return res.data;
+  },
+
+  async registerVendor(payload: VendorRegisterPayload): Promise<{ user: User; vendor: Vendor }> {
+    const res = await apiPost<ApiResponse<{ user: User; vendor: Vendor }>, VendorRegisterPayload>(
+      "/vendors/register",
+      payload,
+    );
+    return res.data;
+  },
+
+  async loginVendor(payload: { identifier: string; password: string }): Promise<VendorLoginResponse> {
+    const res = await apiPost<ApiResponse<VendorLoginResponse>, typeof payload>("/vendors/login", payload);
+    return res.data;
+  },
+
+  async getAccountStatus(): Promise<VendorAccountStatusResponse> {
+    const res = await apiGet<ApiResponse<VendorAccountStatusResponse>>("/vendors/account-status");
+    return res.data;
+  },
+
+  async submitKyc(payload: VendorKycPayload): Promise<Vendor> {
+    const res = await apiPost<ApiResponse<Vendor>, VendorKycPayload>("/vendors/kyc/submit", payload);
+    return res.data;
+  },
+
+  async resubmitKyc(payload: VendorKycPayload): Promise<Vendor> {
+    const res = await apiPut<ApiResponse<Vendor>, VendorKycPayload>("/vendors/kyc/resubmit", payload);
+    return res.data;
+  },
+
+  async getDashboard(): Promise<VendorDashboardResponse> {
+    const res = await apiGet<ApiResponse<VendorDashboardResponse>>("/vendors/dashboard");
+    return res.data;
+  },
+
+  async getNotifications(): Promise<VendorNotification[]> {
+    const res = await apiGet<ApiResponse<VendorNotification[]>>("/vendors/notifications");
+    return res.data;
+  },
+
+  async markNotificationsRead(payload: { id?: string; markAll?: boolean }): Promise<void> {
+    await apiPatch("/vendors/notifications", payload);
   },
 };
