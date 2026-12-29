@@ -571,25 +571,100 @@ export function HomeClient({ initialData }: { initialData: HomeData }) {
       <HeroCarousel slides={heroSlides} />
 
       <div className="mx-auto max-w-7xl px-4">
-        <section aria-label="Marketplace guarantees" className="mt-6 sm:mt-8">
-          <div className="grid grid-cols-1 divide-y divide-border rounded-[var(--radius-card)] border border-border bg-surface shadow-[var(--shadow-card)] md:grid-cols-3 md:divide-x md:divide-y-0">
-            {[
-              { Icon: ShieldCheck, title: "Verified sellers", text: "Every store is approved by our team." },
-              { Icon: PackageCheck, title: "Reviewed products", text: "Listings are checked before going live." },
-              { Icon: Lock, title: "Secure accounts", text: "Your details stay private to you." },
-            ].map(({ Icon, title, text }) => (
-              <div key={title} className="flex items-center gap-3.5 px-5 py-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-blush text-royal">
-                  <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">{title}</p>
-                  <p className="text-xs text-muted-foreground sm:text-sm">{text}</p>
+        <RevealSection className="mt-6 sm:mt-8">
+          {(visible) => (
+            <div role="region" aria-label="Marketplace guarantees" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {[
+                {
+                  Icon: ShieldCheck,
+                  step: "01",
+                  title: "Verified sellers",
+                  text: "Every store is approved by our team.",
+                  badgeClass:
+                    "bg-linear-to-b from-[#FF2A42] to-[#D90019] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_18px_-4px_rgba(255,0,30,0.42)]",
+                  accentBar: "bg-linear-to-r from-crimson via-[#FF4D62] to-crimson",
+                  ringHover: "hover:ring-crimson/35",
+                  glowClass: "bg-crimson/[0.08]",
+                },
+                {
+                  Icon: PackageCheck,
+                  step: "02",
+                  title: "Reviewed products",
+                  text: "Listings are checked before going live.",
+                  badgeClass:
+                    "bg-linear-to-b from-[#2A5186] to-[#1E3C65] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_8px_18px_-4px_rgba(30,60,101,0.45)]",
+                  accentBar: "bg-linear-to-r from-royal via-[#3664A3] to-royal",
+                  ringHover: "hover:ring-royal/40",
+                  glowClass: "bg-royal/[0.08]",
+                },
+                {
+                  Icon: Lock,
+                  step: "03",
+                  title: "Secure accounts",
+                  text: "Your details stay private to you.",
+                  badgeClass:
+                    "bg-linear-to-b from-[#1E3C65] to-[#010313] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_-4px_rgba(1,3,19,0.5)]",
+                  accentBar: "bg-linear-to-r from-ink via-royal to-ink",
+                  ringHover: "hover:ring-ink/35",
+                  glowClass: "bg-ink/[0.06]",
+                },
+              ].map(({ Icon, step, title, text, badgeClass, accentBar, ringHover, glowClass }, index) => (
+                <div
+                  key={title}
+                  style={{ "--reveal-delay": `${index * 60}ms` } as CSSProperties}
+                  data-visible={visible ? "true" : "false"}
+                  className="reveal-fade-up flex"
+                >
+                  <div
+                    className={cn(
+                      "group relative flex w-full items-center gap-4 overflow-hidden rounded-[var(--radius-card)] bg-surface px-5 py-5 ring-1 ring-border shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
+                      ringHover,
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "pointer-events-none absolute inset-x-0 top-0 h-1 origin-left transition-transform duration-300 ease-out group-hover:scale-x-100",
+                        accentBar,
+                      )}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "pointer-events-none absolute -top-10 -right-10 size-28 rounded-full blur-2xl transition-transform duration-300 ease-out group-hover:scale-125",
+                        glowClass,
+                      )}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-linear-to-r from-transparent via-blush/55 to-transparent opacity-0 transition-[transform,opacity] duration-500 ease-out group-hover:translate-x-[280%] group-hover:opacity-100 motion-reduce:hidden"
+                    />
+                    <span
+                      className={cn(
+                        "relative flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-button)] transition-transform duration-300 ease-out group-hover:scale-105",
+                        badgeClass,
+                      )}
+                    >
+                      <Icon className="size-5.5" aria-hidden="true" />
+                    </span>
+                    <div className="relative min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[15px] font-bold tracking-tight text-foreground">{title}</p>
+                        <span
+                          aria-hidden="true"
+                          className="rounded-full bg-blush px-2 py-0.5 text-[10px] font-bold tracking-wider text-royal"
+                        >
+                          {step}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">{text}</p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          )}
+        </RevealSection>
 
         <RevealSection id="categories" className="mt-12 scroll-mt-28">
           {(visible) => (
