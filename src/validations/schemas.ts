@@ -5,13 +5,23 @@ export const loginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
+const strongPassword = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(72)
+  .regex(/[A-Z]/, "Password must include an uppercase letter")
+  .regex(/[a-z]/, "Password must include a lowercase letter")
+  .regex(/[0-9]/, "Password must include a number")
+  .regex(/[^A-Za-z0-9]/, "Password must include a special character");
+
 export const registerSchema = z
   .object({
     fullName: z.string().trim().min(2, "Enter your full name").max(100),
     email: z.string().trim().email("Enter a valid email address"),
     phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
+    role: z.enum(["customer", "vendor"]),
     referralCode: z.string().trim().max(32).optional().or(z.literal("")),
-    password: z.string().min(8, "Password must be at least 8 characters").max(72),
+    password: strongPassword,
     confirmPassword: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {
@@ -19,13 +29,17 @@ export const registerSchema = z
     path: ["confirmPassword"],
   });
 
-export const otpSchema = z.object({
-  otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit OTP code"),
-});
-
-export const forgotPasswordSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
-});
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string().trim().email("Enter a valid email address"),
+    phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter your registered 10-digit mobile number"),
+    newPassword: strongPassword,
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 export const addressSchema = z.object({
   fullName: z.string().trim().min(2, "Enter recipient name").max(100),

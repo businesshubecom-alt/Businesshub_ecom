@@ -10,11 +10,17 @@ const UserSchema = new Schema(
     fullName: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true, index: true },
     phone: { type: String, required: true },
-    passwordHash: { type: String, required: true },
+    passwordHash: { type: String, default: null },
+    password: { type: String, default: null },
     avatarUrl: { type: String, default: null },
+    profileImage: { type: String, default: null },
     role: { type: String, enum: ["customer", "vendor", "admin"], default: "customer" },
     roles: { type: [String], default: ["customer"] },
     status: { type: String, enum: ["active", "inactive", "suspended"], default: "active" },
+    isActive: { type: Boolean, default: true },
+    isBlocked: { type: Boolean, default: false },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
     referralCode: { type: String, required: true, unique: true },
     referredByCode: { type: String, default: null },
     membershipActive: { type: Boolean, default: false },
@@ -25,6 +31,18 @@ const UserSchema = new Schema(
   },
   { versionKey: false },
 );
+
+const RefreshTokenSchema = new Schema(
+  {
+    userId: { type: String, required: true, index: true },
+    tokenHash: { type: String, required: true, unique: true, index: true },
+    expiresAt: { type: Date, required: true },
+    revokedAt: { type: Date, default: null },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+RefreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 const AddressSchema = new Schema(
   {
@@ -330,6 +348,7 @@ const ContestSchema = new Schema(
 );
 
 export const UserModel = createModel("User", UserSchema);
+export const RefreshTokenModel = createModel("RefreshToken", RefreshTokenSchema);
 export const AddressModel = createModel("Address", AddressSchema);
 export const CategoryModel = createModel("Category", CategorySchema);
 export const BrandModel = createModel("Brand", BrandSchema);

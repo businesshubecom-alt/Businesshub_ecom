@@ -66,10 +66,29 @@ export function VendorShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const hasVendorRole = user.role === "vendor" || user.roles.includes("vendor");
+  const isAccountActive = !user.isBlocked && user.isActive !== false && user.status === "active";
   const isApprovedVendor = Boolean(
-    vendor && vendor.approvalStatus === "approved" && vendor.accountStatus === "active",
+    hasVendorRole && isAccountActive && (!vendor || (vendor.approvalStatus === "approved" && vendor.accountStatus === "active")),
   );
-  const canViewRoute = pathname === "/vendor/kyc" || isApprovedVendor;
+  const canViewRoute = isAccountActive && ((pathname === "/vendor/kyc" && (hasVendorRole || user.role === "customer")) || isApprovedVendor);
+
+  if (!hasVendorRole && pathname !== "/vendor/kyc") {
+    return (
+      <div className="mx-auto max-w-md px-4 py-20 text-center">
+        <ShieldAlert className="mx-auto size-10 text-destructive" />
+        <h1 className="mt-4 text-xl font-bold text-secondary">Unauthorized Access</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Your role (<strong>{user.role}</strong>) does not have permission to access Vendor Dashboard.
+        </p>
+        <Button asChild className="mt-5">
+          <Link href={user.role === "admin" ? "/admin/dashboard" : "/customer/dashboard"}>
+            Go to My Dashboard
+          </Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-muted/30 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">

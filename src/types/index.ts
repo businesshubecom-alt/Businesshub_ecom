@@ -4,13 +4,17 @@ export type AccountStatus = "active" | "inactive" | "suspended";
 
 export interface User {
   id: string;
+  _id?: string;
   fullName: string;
   email: string;
   phone: string;
   avatarUrl: string | null;
+  profileImage?: string | null;
   role: UserRole;
   roles: UserRole[];
   status: AccountStatus;
+  isActive?: boolean;
+  isBlocked?: boolean;
   referralCode: string;
   referredByCode?: string | null;
   membershipActive: boolean;
