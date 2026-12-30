@@ -1,5 +1,14 @@
 import { apiDelete, apiGet, apiPatch, apiPost, isMockApiMode } from "@/lib/api";
-import type { ApiResponse, MasterProduct, PaginatedResponse, ProductReview, VendorOffer } from "@/types";
+import type {
+  ApiResponse,
+  AttributeSet,
+  MasterProduct,
+  PaginatedResponse,
+  ProductApprovalHistoryEntry,
+  ProductReview,
+  ProductSettings,
+  VendorOffer,
+} from "@/types";
 import { getMockCurrentUser, getMockDb, saveMockDb } from "./mocks/store";
 
 export interface ProductQueryParams {
@@ -224,5 +233,101 @@ export const productService = {
       return;
     }
     await apiDelete(`/products/${id}`);
+  },
+
+  async getSettings(): Promise<ProductSettings> {
+    const res = await apiGet<ApiResponse<ProductSettings>>("/product-settings");
+    return res.data;
+  },
+
+  async updateSettings(payload: Partial<ProductSettings>): Promise<ProductSettings> {
+    const res = await apiPatch<ApiResponse<ProductSettings>>("/admin/product-settings", payload);
+    return res.data;
+  },
+
+  async getAttributeSets(): Promise<AttributeSet[]> {
+    const res = await apiGet<ApiResponse<AttributeSet[]>>("/attribute-sets");
+    return res.data;
+  },
+
+  async generateSku(name: string, categoryId?: string): Promise<{ sku: string; slug: string }> {
+    const res = await apiGet<ApiResponse<{ sku: string; slug: string }>>("/products/generate-sku", {
+      params: { name, categoryId },
+    });
+    return res.data;
+  },
+
+  async listVendorProducts(params?: {
+    q?: string;
+    categoryId?: string;
+    subcategoryId?: string;
+    status?: string;
+    stockStatus?: string;
+    sort?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<MasterProduct>> {
+    const res = await apiGet<ApiResponse<PaginatedResponse<MasterProduct>>>("/vendor/products", { params });
+    return res.data;
+  },
+
+  async getVendorProductById(
+    id: string,
+  ): Promise<MasterProduct & { approvalHistory?: ProductApprovalHistoryEntry[] }> {
+    const res = await apiGet<
+      ApiResponse<MasterProduct & { approvalHistory?: ProductApprovalHistoryEntry[] }>
+    >(`/vendor/products/${id}`);
+    return res.data;
+  },
+
+  async createFullProduct(payload: Record<string, unknown>): Promise<MasterProduct> {
+    const res = await apiPost<ApiResponse<MasterProduct>>("/products", payload);
+    return res.data;
+  },
+
+  async updateFullProduct(id: string, payload: Record<string, unknown>): Promise<MasterProduct> {
+    const res = await apiPatch<ApiResponse<MasterProduct>>(`/products/${id}`, payload);
+    return res.data;
+  },
+
+  async duplicateVendorProduct(id: string): Promise<MasterProduct> {
+    const res = await apiPost<ApiResponse<MasterProduct>>(`/vendor/products/${id}/duplicate`, {});
+    return res.data;
+  },
+
+  async toggleVendorProduct(id: string, isEnabled?: boolean): Promise<MasterProduct> {
+    const res = await apiPatch<ApiResponse<MasterProduct>>(`/vendor/products/${id}/toggle`, {
+      isEnabled,
+    });
+    return res.data;
+  },
+
+  async listVendorReviews(params?: {
+    status?: string;
+    rating?: number;
+    q?: string;
+  }): Promise<Array<ProductReview & { productName: string; productImage: string; productSku: string }>> {
+    const res = await apiGet<
+      ApiResponse<Array<ProductReview & { productName: string; productImage: string; productSku: string }>>
+    >("/vendor/reviews", { params });
+    return res.data;
+  },
+
+  async replyVendorReview(
+    productId: string,
+    reviewId: string,
+    payload: { vendorReply?: string; status?: "approved" | "rejected" },
+  ): Promise<void> {
+    await apiPatch(`/vendor/reviews/${productId}/${reviewId}`, payload);
+  },
+
+  async adminApproveProduct(id: string): Promise<MasterProduct> {
+    const res = await apiPost<ApiResponse<MasterProduct>>(`/admin/products/${id}/approve`, {});
+    return res.data;
+  },
+
+  async adminRejectProduct(id: string, reason: string): Promise<MasterProduct> {
+    const res = await apiPost<ApiResponse<MasterProduct>>(`/admin/products/${id}/reject`, { reason });
+    return res.data;
   },
 };

@@ -67,9 +67,16 @@ const CategoryAttributeSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     label: { type: String, required: true, trim: true },
-    type: { type: String, enum: ["text", "number", "select", "boolean"], default: "text" },
+    type: {
+      type: String,
+      enum: ["text", "number", "select", "boolean", "checkbox", "radio", "date", "multiselect"],
+      default: "text",
+    },
     required: { type: Boolean, default: false },
     options: { type: [String], default: [] },
+    unit: { type: String, default: "" },
+    placeholder: { type: String, default: "" },
+    attributeSet: { type: String, default: "" },
   },
   { _id: false },
 );
@@ -220,7 +227,13 @@ const ProductSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     name: { type: String, required: true },
-    slug: { type: String, required: true },
+    slug: { type: String, required: true, index: true },
+    sku: { type: String, sparse: true, unique: true, index: true },
+    vendorId: { type: String, index: true },
+    isEnabled: { type: Boolean, default: true },
+    attributeSetId: { type: String, default: "" },
+    shortDescription: { type: String, default: "" },
+    fullDescription: { type: String, default: "" },
     description: { type: String, default: "" },
     categoryId: { type: String, required: true, index: true },
     categoryName: { type: String, required: true },
@@ -230,8 +243,27 @@ const ProductSchema = new Schema(
     brandId: { type: String, required: true },
     brandName: { type: String, required: true },
     images: { type: [String], default: [] },
+    featuredImage: { type: Schema.Types.Mixed, default: null },
+    imageAssets: { type: [Schema.Types.Mixed], default: [] },
+    video: { type: Schema.Types.Mixed, default: null },
     specifications: { type: Schema.Types.Mixed, default: {} },
     attributes: { type: Schema.Types.Mixed, default: {} },
+    pricing: { type: Schema.Types.Mixed, default: null },
+    tax: { type: Schema.Types.Mixed, default: null },
+    commission: { type: Schema.Types.Mixed, default: null },
+    inventory: { type: Schema.Types.Mixed, default: null },
+    visibility: { type: String, enum: ["catalog", "search", "both", "hidden"], default: "both" },
+    countryOfManufacture: { type: String, default: "India" },
+    returnPolicy: { type: Schema.Types.Mixed, default: null },
+    refundEligible: { type: Boolean, default: true },
+    regardingPrizeMoney: { type: Boolean, default: false },
+    relatedProductIds: { type: [String], default: [] },
+    upSellProductIds: { type: [String], default: [] },
+    crossSellProductIds: { type: [String], default: [] },
+    seo: { type: Schema.Types.Mixed, default: {} },
+    remarks: { type: String, default: "" },
+    tags: { type: [String], default: [] },
+    customOptions: { type: [Schema.Types.Mixed], default: [] },
     variants: { type: [Schema.Types.Mixed], default: [] },
     offers: { type: [Schema.Types.Mixed], default: [] },
     reviews: { type: [Schema.Types.Mixed], default: [] },
@@ -241,13 +273,94 @@ const ProductSchema = new Schema(
     isFeatured: { type: Boolean, default: false },
     isTrending: { type: Boolean, default: false },
     isSpecialList: { type: Boolean, default: false },
+    status: {
+      type: String,
+      enum: ["draft", "pending", "approved", "rejected", "inactive"],
+      default: "pending",
+      index: true,
+    },
     approvalStatus: { type: String, enum: ["approved", "pending", "rejected"], default: "pending" },
+    rejectionReason: { type: String, default: null },
     createdAt: { type: String, required: true },
+    updatedAt: { type: String, default: null },
   },
   { versionKey: false },
 );
 ProductSchema.index({ approvalStatus: 1, categoryId: 1, createdAt: -1 });
 ProductSchema.index({ approvalStatus: 1, subcategoryId: 1, soldCount: -1 });
+ProductSchema.index({ vendorId: 1, status: 1, createdAt: -1 });
+
+const ProductSettingsSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true, default: "default" },
+    taxClasses: {
+      type: [
+        new Schema(
+          { code: String, label: String, gstPercent: Number },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    defaultCommissionPercent: { type: Number, default: 10 },
+    tcsPercent: { type: Number, default: 1 },
+    tdsPercent: { type: Number, default: 0.1 },
+    taxMode: { type: String, enum: ["inclusive", "exclusive"], default: "inclusive" },
+    returnPolicies: {
+      type: [
+        new Schema(
+          { code: String, label: String, days: Number, refundEligible: Boolean },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    hsnCodes: {
+      type: [
+        new Schema(
+          { code: String, description: String, defaultGstPercent: Number },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    autoApproveProducts: { type: Boolean, default: false },
+    updatedAt: { type: String, default: () => new Date().toISOString() },
+  },
+  { versionKey: false },
+);
+
+const AttributeSetSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    description: { type: String, default: "" },
+    categoryIds: { type: [String], default: [] },
+    isActive: { type: Boolean, default: true },
+    createdAt: { type: String, default: () => new Date().toISOString() },
+  },
+  { versionKey: false },
+);
+
+const ProductApprovalHistorySchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    productId: { type: String, required: true, index: true },
+    action: {
+      type: String,
+      enum: ["submitted", "approved", "rejected", "deactivated", "reactivated", "updated", "draft_saved"],
+      required: true,
+    },
+    previousStatus: { type: String, default: "" },
+    nextStatus: { type: String, required: true },
+    reason: { type: String, default: null },
+    actorUserId: { type: String, default: "" },
+    actorRole: { type: String, default: "" },
+    createdAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
 
 const CartSchema = new Schema(
   {
@@ -488,5 +601,11 @@ export const WithdrawalModel = createModel("Withdrawal", WithdrawalSchema);
 export const SettlementModel = createModel("Settlement", SettlementSchema);
 export const ContestModel = createModel("Contest", ContestSchema);
 export const NotificationModel = createModel("Notification", NotificationSchema);
+export const ProductSettingsModel = createModel("ProductSettings", ProductSettingsSchema);
+export const AttributeSetModel = createModel("AttributeSet", AttributeSetSchema);
+export const ProductApprovalHistoryModel = createModel(
+  "ProductApprovalHistory",
+  ProductApprovalHistorySchema,
+);
 export const PromoBannerModel = createModel("PromoBanner", PromoBannerSchema);
 export const AdBannerModel = createModel("AdBanner", AdBannerSchema);

@@ -3,9 +3,19 @@ import { NextResponse } from "next/server";
 import { ensureSeeded } from "@/lib/seed";
 import { fail, ok, requireSession, verifySameOrigin } from "@/lib/api-helpers";
 import { isCategoryEffectivelyActive, validateCategoryAttributes } from "@/lib/category-helpers";
+import { calculateProductPricing, generateProductSlug } from "@/lib/product-pricing";
+import { getProductSettings } from "@/lib/product-settings";
+import { sanitizeRichHtml, stripHtmlToText } from "@/lib/sanitize-html";
 import { isVendorApprovedAndActive } from "@/lib/vendor-auth";
-import { BrandModel, CategoryModel, ProductModel, VendorModel } from "@/models";
-import type { CategoryAttribute, VendorOffer } from "@/types";
+import {
+  BrandModel,
+  CategoryModel,
+  ProductApprovalHistoryModel,
+  ProductModel,
+  VendorModel,
+} from "@/models";
+import type { CategoryAttribute, ProductVariant, VendorOffer } from "@/types";
+import { fullProductSchema } from "@/validations/schemas";
 
 function resolveInheritedAttributes(
   target: Record<string, unknown>,
@@ -64,21 +74,32 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     authVendorRating = Number(vendorDoc.ratingAvg ?? 0);
 
     const offers = (existing.offers ?? []) as VendorOffer[];
-    if (!offers.some((o) => o.vendorId === authVendorId)) {
+    const owns = existing.vendorId === authVendorId || offers.some((o) => o.vendorId === authVendorId);
+    if (!owns) {
       return fail("You are not authorized to edit another vendor's product.", 403);
     }
   }
 
-  const body = (await req.json()) as Record<string, unknown>;
+  const rawBody = (await req.json()) as Record<string, unknown>;
+  const isFullPayload =
+    rawBody["sellingPriceRupees"] !== undefined ||
+    rawBody["submitAction"] !== undefined ||
+    rawBody["mrpRupees"] !== undefined;
+
+  const parsed = isFullPayload ? fullProductSchema.safeParse(rawBody) : null;
+  if (parsed && !parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Invalid product update data", 400);
+  }
+
+  const settings = await getProductSettings();
   const rawCategories = (await CategoryModel.find({}, { _id: 0 }).lean()) as unknown as Array<
     Record<string, unknown>
   >;
   const catById = new Map(rawCategories.map((c) => [String(c["id"]), c]));
 
-  const nextCategoryId = body["categoryId"] ? String(body["categoryId"]) : String(existing.categoryId);
+  const nextCategoryId = parsed?.data.categoryId || (rawBody["categoryId"] ? String(rawBody["categoryId"]) : String(existing.categoryId));
   const cat = catById.get(nextCategoryId);
-  if (body["categoryId"]) {
-    if (!cat) return fail("Selected category does not exist.", 400);
+  if (cat) {
     if (!isCategoryEffectivelyActive(String(cat["id"]), catById)) {
       return fail("Cannot assign product to an inactive category.", 400);
     }
@@ -88,8 +109,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   let attributeTarget: Record<string, unknown> | undefined = cat;
-  if (body["subcategoryId"] !== undefined) {
-    const reqSubId = String(body["subcategoryId"] ?? "").trim();
+  const reqSubRaw = parsed ? parsed.data.subcategoryId : rawBody["subcategoryId"];
+  if (reqSubRaw !== undefined) {
+    const reqSubId = String(reqSubRaw ?? "").trim();
     if (!reqSubId) {
       existing.subcategoryId = undefined;
       existing.subcategoryName = undefined;
@@ -102,79 +124,234 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         existing.subcategoryId = String(subDoc["id"]);
         existing.subcategoryName = String(subDoc["name"]);
         attributeTarget = subDoc;
-      } else if (cat) {
-        const legacySubs = Array.isArray(cat["subcategories"])
-          ? (cat["subcategories"] as Array<{ id: string; name: string }>)
-          : [];
-        const legacySub = legacySubs.find((s) => s.id === reqSubId);
-        if (legacySub) {
-          existing.subcategoryId = legacySub.id;
-          existing.subcategoryName = legacySub.name;
-        }
       }
     }
   }
 
-  if (body["attributes"] !== undefined && attributeTarget) {
+  const submitAction = parsed?.data.submitAction ?? "submit";
+  const attrsPayload = parsed ? parsed.data.attributes : rawBody["attributes"];
+  if (attrsPayload !== undefined && attributeTarget) {
     const attrSchema = resolveInheritedAttributes(attributeTarget, catById);
     const attrValidation = validateCategoryAttributes(
-      attrSchema,
-      body["attributes"] as Record<string, unknown>,
+      submitAction === "draft" ? attrSchema.map((a) => ({ ...a, required: false })) : attrSchema,
+      attrsPayload as Record<string, unknown>,
     );
     if (!attrValidation.valid) {
       return fail(attrValidation.message ?? "Invalid category attributes", 400);
     }
+    existing.attributes = attrValidation.normalized;
     const specs: Record<string, string> = {
       ...(typeof existing.specifications === "object" && existing.specifications
         ? (existing.specifications as Record<string, string>)
         : {}),
-      SKU: String(body["sku"] ?? "SKU"),
+      SKU: String(parsed?.data.sku || rawBody["sku"] || existing.sku || "SKU"),
     };
     for (const attr of attrSchema) {
       const val = attrValidation.normalized[attr.name];
-      if (val !== undefined) specs[attr.label] = String(val);
+      if (val !== undefined) specs[attr.label] = Array.isArray(val) ? val.join(", ") : String(val);
     }
-    existing.attributes = attrValidation.normalized;
     existing.specifications = specs;
   }
 
-  const brand = body["brandId"] ? await BrandModel.findOne({ id: String(body["brandId"]) }).lean() : null;
-  if (brand) {
-    existing.brandId = brand.id;
-    existing.brandName = brand.name;
+  const brandId = parsed?.data.brandId || (rawBody["brandId"] ? String(rawBody["brandId"]) : "");
+  if (brandId) {
+    const brand = await BrandModel.findOne({ id: brandId }).lean();
+    if (brand) {
+      existing.brandId = brand.id;
+      existing.brandName = brand.name;
+    }
   }
 
+  const prevStatus = String(existing.status ?? existing.approvalStatus ?? "pending");
   const offers = (existing.offers ?? []) as VendorOffer[];
-  const vendorId = isAdmin ? String(body["vendorId"] ?? offers[0]?.vendorId ?? "") : authVendorId;
+  const vendorId = isAdmin ? String(existing.vendorId ?? offers[0]?.vendorId ?? "") : authVendorId;
   const existingOffer = offers.find((o) => o.vendorId === vendorId);
-  const newOffer: VendorOffer = {
-    id: existingOffer?.id ?? `offer-${crypto.randomUUID().slice(0, 6)}`,
-    productId: id,
-    vendorId,
-    vendorName: isAdmin ? String(body["vendorName"] ?? existingOffer?.vendorName ?? "Vendor") : authVendorName,
-    vendorSlug: isAdmin
-      ? String(body["vendorName"] ?? "vendor").toLowerCase().replace(/\s+/g, "-")
-      : authVendorSlug,
-    vendorRating: existingOffer?.vendorRating ?? authVendorRating,
-    pricePaise: Number(body["pricePaise"] ?? existingOffer?.pricePaise ?? 0),
-    discountPercent: Number(body["discountPercent"] ?? existingOffer?.discountPercent ?? 0),
-    stock: Number(body["stock"] ?? existingOffer?.stock ?? 0),
-    deliveryChargePaise: Number(body["deliveryChargePaise"] ?? existingOffer?.deliveryChargePaise ?? 0),
-    estimatedDeliveryDays: String(body["estimatedDeliveryDays"] ?? existingOffer?.estimatedDeliveryDays ?? "2–4 days"),
-    sku: String(body["sku"] ?? existingOffer?.sku ?? "SKU"),
-    status: existingOffer?.status ?? "pending",
-    isActive: true,
-  };
 
-  existing.name = String(body["name"] ?? existing.name);
-  existing.description = String(body["description"] ?? existing.description);
-  if (Array.isArray(body["images"]) && body["images"].length) {
-    existing.images = body["images"] as string[];
+  if (parsed) {
+    const nextSku = (parsed.data.sku || String(existing.sku ?? existingOffer?.sku ?? "")).trim().toUpperCase();
+    if (nextSku && nextSku !== existing.sku) {
+      const dup = await ProductModel.findOne({ id: { $ne: id }, $or: [{ sku: nextSku }, { "variants.sku": nextSku }] }, { id: 1 }).lean();
+      if (dup) return fail(`SKU "${nextSku}" is already in use by another product.`, 409);
+      existing.sku = nextSku;
+    }
+
+    const sellingPricePaise = Math.round(parsed.data.sellingPriceRupees * 100);
+    const mrpPaise = Math.round((parsed.data.mrpRupees || parsed.data.sellingPriceRupees) * 100);
+    const taxClass =
+      settings.taxClasses.find((t) => t.code === parsed.data.taxClass) ?? settings.taxClasses[0]!;
+    const calc = calculateProductPricing({
+      mrpPaise,
+      sellingPricePaise,
+      gstPercent: taxClass.gstPercent,
+      taxMode: settings.taxMode,
+      commissionPercent: settings.defaultCommissionPercent,
+      tcsPercent: settings.tcsPercent,
+      tdsPercent: settings.tdsPercent,
+    });
+
+    const variantSkuSet = new Set<string>(nextSku ? [nextSku] : []);
+    const variants: ProductVariant[] = [];
+    for (const v of parsed.data.variants) {
+      const vSku = v.sku.trim().toUpperCase();
+      if (variantSkuSet.has(vSku)) {
+        return fail(`Duplicate variant SKU "${vSku}".`, 400);
+      }
+      variantSkuSet.add(vSku);
+      variants.push({
+        id: v.id || `var-${crypto.randomUUID().slice(0, 6)}`,
+        sku: vSku,
+        label: v.label,
+        attributes: v.attributes ?? {},
+        mrpPaise: v.mrpRupees ? Math.round(v.mrpRupees * 100) : mrpPaise,
+        pricePaise: Math.round(v.priceRupees * 100),
+        stock: v.stock,
+        ...(v.imageUrl ? { imageUrl: v.imageUrl } : {}),
+        ...(v.imagePublicId ? { imagePublicId: v.imagePublicId } : {}),
+        isActive: v.isActive !== false,
+      });
+    }
+
+    const shortHtml = sanitizeRichHtml(parsed.data.shortDescription);
+    const fullHtml = sanitizeRichHtml(parsed.data.fullDescription);
+    const allImageUrls: string[] = [];
+    if (parsed.data.featuredImage?.url) allImageUrls.push(parsed.data.featuredImage.url);
+    for (const a of parsed.data.imageAssets) {
+      if (a.url && !allImageUrls.includes(a.url)) allImageUrls.push(a.url);
+    }
+
+    existing.name = parsed.data.name;
+    existing.slug = generateProductSlug(parsed.data.slug || parsed.data.name) || existing.slug;
+    existing.isEnabled = parsed.data.isEnabled;
+    existing.attributeSetId = parsed.data.attributeSetId;
+    existing.shortDescription = shortHtml;
+    existing.fullDescription = fullHtml;
+    existing.description = stripHtmlToText(fullHtml || shortHtml);
+    if (allImageUrls.length) existing.images = allImageUrls;
+    existing.featuredImage = parsed.data.featuredImage ?? existing.featuredImage;
+    existing.imageAssets = parsed.data.imageAssets;
+    existing.video = parsed.data.video?.url ? parsed.data.video : null;
+    existing.pricing = {
+      mrpPaise: calc.mrpPaise,
+      sellingPricePaise: calc.sellingPricePaise,
+      discountPaise: calc.discountPaise,
+      discountPercent: calc.discountPercent,
+      finalPricePaise: calc.finalPricePaise,
+      taxMode: calc.taxMode,
+    };
+    existing.tax = {
+      taxClass: taxClass.code,
+      gstPercent: taxClass.gstPercent,
+      taxableValuePaise: calc.taxableValuePaise,
+      gstAmountPaise: calc.gstAmountPaise,
+      tcsPercent: calc.tcsPercent,
+      tcsAmountPaise: calc.tcsAmountPaise,
+      tdsPercent: calc.tdsPercent,
+      tdsAmountPaise: calc.tdsAmountPaise,
+      hsnCode: parsed.data.hsnCode,
+    };
+    existing.commission = {
+      ratePercent: calc.commissionPercent,
+      amountPaise: calc.commissionAmountPaise,
+      vendorSettlementPaise: calc.vendorSettlementPaise,
+    };
+    existing.inventory = {
+      quantity: parsed.data.quantity,
+      stockStatus: parsed.data.stockStatus,
+      lowStockThreshold: parsed.data.lowStockThreshold,
+      weightGrams: parsed.data.weightGrams,
+      purchaseLimitPerCustomer: parsed.data.purchaseLimitPerCustomer,
+      warehouse: parsed.data.warehouse,
+    };
+    existing.visibility = parsed.data.visibility;
+    existing.countryOfManufacture = parsed.data.countryOfManufacture;
+    existing.returnPolicy =
+      settings.returnPolicies.find((r) => r.code === parsed.data.returnPolicyCode) ?? existing.returnPolicy;
+    existing.refundEligible = parsed.data.refundEligible;
+    existing.regardingPrizeMoney = parsed.data.regardingPrizeMoney;
+    existing.relatedProductIds = parsed.data.relatedProductIds.filter((rid) => rid !== id).slice(0, 10);
+    existing.upSellProductIds = parsed.data.upSellProductIds.filter((rid) => rid !== id).slice(0, 10);
+    existing.crossSellProductIds = parsed.data.crossSellProductIds.filter((rid) => rid !== id).slice(0, 10);
+    existing.seo = {
+      metaTitle: (parsed.data.seo.metaTitle || parsed.data.name).slice(0, 60),
+      metaKeywords: parsed.data.seo.metaKeywords.slice(0, 250),
+      metaDescription: parsed.data.seo.metaDescription.slice(0, 150),
+      canonicalUrl: parsed.data.seo.canonicalUrl || `/product/${existing.slug}`,
+    };
+    existing.remarks = parsed.data.remarks;
+    existing.tags = parsed.data.tags;
+    if (variants.length) existing.variants = variants;
+
+    if (submitAction === "draft") {
+      existing.status = "draft";
+    } else if (!isAdmin && (prevStatus === "draft" || prevStatus === "rejected")) {
+      existing.status = settings.autoApproveProducts ? "approved" : "pending";
+      existing.approvalStatus = settings.autoApproveProducts ? "approved" : "pending";
+      existing.rejectionReason = null;
+    }
+
+    const updatedOffer: VendorOffer = {
+      id: existingOffer?.id ?? `offer-${crypto.randomUUID().slice(0, 6)}`,
+      productId: id,
+      vendorId,
+      vendorName: isAdmin ? (existingOffer?.vendorName ?? "Vendor") : authVendorName,
+      vendorSlug: isAdmin ? (existingOffer?.vendorSlug ?? "vendor") : authVendorSlug,
+      vendorRating: existingOffer?.vendorRating ?? authVendorRating,
+      pricePaise: calc.sellingPricePaise,
+      discountPercent: calc.discountPercent,
+      stock: parsed.data.quantity,
+      deliveryChargePaise: Math.round(parsed.data.deliveryChargeRupees * 100),
+      estimatedDeliveryDays: parsed.data.estimatedDeliveryDays,
+      sku: nextSku || "SKU",
+      status: existingOffer?.status ?? (existing.approvalStatus as VendorOffer["status"]),
+      isActive: parsed.data.isEnabled,
+    };
+    existing.offers = existingOffer
+      ? offers.map((o) => (o.vendorId === vendorId ? updatedOffer : o))
+      : [...offers, updatedOffer];
+  } else {
+    existing.name = String(rawBody["name"] ?? existing.name);
+    existing.description = String(rawBody["description"] ?? existing.description);
+    if (Array.isArray(rawBody["images"]) && rawBody["images"].length) {
+      existing.images = rawBody["images"] as string[];
+    }
+    const newOffer: VendorOffer = {
+      id: existingOffer?.id ?? `offer-${crypto.randomUUID().slice(0, 6)}`,
+      productId: id,
+      vendorId,
+      vendorName: isAdmin ? String(rawBody["vendorName"] ?? existingOffer?.vendorName ?? "Vendor") : authVendorName,
+      vendorSlug: isAdmin
+        ? String(rawBody["vendorName"] ?? "vendor").toLowerCase().replace(/\s+/g, "-")
+        : authVendorSlug,
+      vendorRating: existingOffer?.vendorRating ?? authVendorRating,
+      pricePaise: Number(rawBody["pricePaise"] ?? existingOffer?.pricePaise ?? 0),
+      discountPercent: Number(rawBody["discountPercent"] ?? existingOffer?.discountPercent ?? 0),
+      stock: Number(rawBody["stock"] ?? existingOffer?.stock ?? 0),
+      deliveryChargePaise: Number(rawBody["deliveryChargePaise"] ?? existingOffer?.deliveryChargePaise ?? 0),
+      estimatedDeliveryDays: String(rawBody["estimatedDeliveryDays"] ?? existingOffer?.estimatedDeliveryDays ?? "2–4 days"),
+      sku: String(rawBody["sku"] ?? existingOffer?.sku ?? "SKU"),
+      status: existingOffer?.status ?? "pending",
+      isActive: true,
+    };
+    existing.offers = existingOffer
+      ? offers.map((o) => (o.vendorId === vendorId ? newOffer : o))
+      : [...offers, newOffer];
   }
-  existing.offers = existingOffer
-    ? offers.map((o) => (o.vendorId === vendorId ? newOffer : o))
-    : [...offers, newOffer];
+
+  existing.updatedAt = new Date().toISOString();
   await existing.save();
+
+  await ProductApprovalHistoryModel.create({
+    id: `pah-${crypto.randomUUID().slice(0, 8)}`,
+    productId: id,
+    action: submitAction === "draft" ? "draft_saved" : "updated",
+    previousStatus: prevStatus,
+    nextStatus: String(existing.status ?? existing.approvalStatus),
+    reason: null,
+    actorUserId: session.id,
+    actorRole: session.role,
+    createdAt: new Date().toISOString(),
+  });
+
   const { _id, ...rest } = existing.toObject();
   void _id;
   return ok(rest);
@@ -198,7 +375,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       return fail("Approved vendor authorization is required to delete products.", 403);
     }
     const offers = (existing.offers ?? []) as VendorOffer[];
-    if (!offers.some((o) => o.vendorId === String(vendorDoc.id))) {
+    const owns = existing.vendorId === String(vendorDoc.id) || offers.some((o) => o.vendorId === String(vendorDoc.id));
+    if (!owns) {
       return fail("You are not authorized to delete another vendor's product.", 403);
     }
   }
