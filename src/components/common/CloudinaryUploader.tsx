@@ -1,9 +1,14 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
-import { ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { FileText, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteFromCloudinary, uploadToCloudinary, type UploadedImage } from "@/lib/cloudinary";
+import {
+  deleteFromCloudinary,
+  getCloudinaryResourceType,
+  uploadToCloudinary,
+  type UploadedImage,
+} from "@/lib/cloudinary";
 import { errMsg } from "@/utils/format";
 import { Progress } from "@/components/ui/progress";
 
@@ -11,7 +16,7 @@ export function CloudinaryUploader({
   folder,
   multiple = false,
   maxImages = 5,
-  allowPdf = false,
+  allowAnyFile = false,
   value,
   onChange,
   label = "Upload images",
@@ -19,7 +24,7 @@ export function CloudinaryUploader({
   folder: string;
   multiple?: boolean;
   maxImages?: number;
-  allowPdf?: boolean;
+  allowAnyFile?: boolean;
   value: UploadedImage[];
   onChange: (images: UploadedImage[]) => void;
   label?: string;
@@ -35,11 +40,13 @@ export function CloudinaryUploader({
       const uploaded: UploadedImage[] = [];
       for (let i = 0; i < allowed.length; i++) {
         setProgress(10);
-        const img = await uploadToCloudinary(allowed[i]!, folder, (pct) => setProgress(pct), { allowPdf });
+        const img = await uploadToCloudinary(allowed[i]!, folder, (pct) => setProgress(pct), {
+          allowAnyFile,
+        });
         uploaded.push(img);
       }
       onChange(multiple ? [...value, ...uploaded].slice(0, maxImages) : uploaded);
-      toast.success(uploaded.length > 1 ? `${uploaded.length} images uploaded` : "Image uploaded");
+      toast.success(uploaded.length > 1 ? `${uploaded.length} files uploaded` : "File uploaded");
     } catch (error) {
       toast.error(errMsg(error));
     } finally {
@@ -50,9 +57,14 @@ export function CloudinaryUploader({
 
   const remove = async (img: UploadedImage) => {
     try {
-      await deleteFromCloudinary(img.publicId);
+      const resourceType = img.mimeType
+        ? getCloudinaryResourceType(img.mimeType)
+        : img.url.includes("/raw/upload/")
+          ? "raw"
+          : "image";
+      await deleteFromCloudinary(img.publicId, resourceType);
       onChange(value.filter((item) => item.url !== img.url));
-      toast.success("Image removed");
+      toast.success("File removed");
     } catch (error) {
       toast.error(errMsg(error));
     }
@@ -66,7 +78,7 @@ export function CloudinaryUploader({
           <span>{progress !== null ? `Uploading (${progress}%)…` : label}</span>
           <input
             type="file"
-            accept={allowPdf ? "image/*,application/pdf" : "image/*"}
+            accept={allowAnyFile ? undefined : "image/*"}
             multiple={multiple}
             className="hidden"
             disabled={progress !== null || (multiple && value.length >= maxImages)}
@@ -75,7 +87,7 @@ export function CloudinaryUploader({
         </label>
         {multiple ? (
           <span className="text-xs text-muted-foreground">
-            {value.length} / {maxImages} images
+            {value.length} / {maxImages} files
           </span>
         ) : null}
       </div>
@@ -85,8 +97,20 @@ export function CloudinaryUploader({
       {value.length > 0 ? (
         <div className="flex flex-wrap gap-3">
           {value.map((img) => (
-            <div key={img.url} className="group relative size-22 overflow-hidden rounded-lg border bg-muted">
-              <img src={img.url} alt="" className="size-full object-cover" />
+            <div key={img.url} className="group relative flex size-22 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+              {img.mimeType?.startsWith("image/") ? (
+                <img src={img.url} alt={img.fileName ?? ""} className="size-full object-cover" />
+              ) : (
+                <a
+                  href={img.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex flex-col items-center gap-1 px-2 text-center text-xs text-secondary"
+                >
+                  <FileText className="size-6 text-primary" />
+                  <span className="w-full truncate">{img.fileName ?? "Uploaded file"}</span>
+                </a>
+              )}
               <button
                 type="button"
                 aria-label="Remove image"

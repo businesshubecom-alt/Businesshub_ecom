@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { fail, ok, requireSession, verifySameOrigin } from "@/lib/api-helpers";
+import { normalizeCloudinaryCloudName } from "@/lib/cloudinary-config";
 
 const ALLOWED_FOLDERS = ["vendor-kyc", "vendor-products", "vendor-store", "profiles"];
 
@@ -11,7 +12,9 @@ export async function POST(req: Request) {
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
 
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const cloudName = normalizeCloudinaryCloudName(
+    process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
+  );
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
