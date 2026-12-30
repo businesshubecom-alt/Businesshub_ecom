@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { ensureSeeded } from "@/lib/seed";
-import { ok, requireSession } from "@/lib/api-helpers";
+import { fail, ok, requireApprovedVendor, verifySameOrigin } from "@/lib/api-helpers";
 import { BrandModel, CategoryModel, ProductModel } from "@/models";
 import type { MasterProduct, VendorOffer } from "@/types";
 
@@ -72,23 +72,31 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const session = await requireSession();
-  if (session instanceof NextResponse) return session;
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
+
+  const ctx = await requireApprovedVendor();
+  if (ctx instanceof NextResponse) return ctx;
+
   const body = (await req.json()) as Record<string, unknown>;
+  const name = String(body["name"] ?? "").trim();
+  if (name.length < 2) return fail("Product name is required", 400);
+
   const cat = await CategoryModel.findOne({ id: String(body["categoryId"]) }).lean();
   const brand = await BrandModel.findOne({ id: String(body["brandId"]) }).lean();
   const id = `prod-${crypto.randomUUID().slice(0, 8)}`;
   const sku = String(body["sku"] ?? "SKU-001");
   const pricePaise = Number(body["pricePaise"] ?? 0);
   const stock = Number(body["stock"] ?? 0);
+  const vendorName = String(ctx.vendor["storeName"] ?? "Vendor Store");
 
   const offer: VendorOffer = {
     id: `offer-${crypto.randomUUID().slice(0, 6)}`,
     productId: id,
-    vendorId: String(body["vendorId"]),
-    vendorName: String(body["vendorName"]),
-    vendorSlug: String(body["vendorName"]).toLowerCase().replace(/\s+/g, "-"),
-    vendorRating: 4.8,
+    vendorId: ctx.vendorId,
+    vendorName,
+    vendorSlug: String(ctx.vendor["storeSlug"] ?? vendorName.toLowerCase().replace(/\s+/g, "-")),
+    vendorRating: Number(ctx.vendor["ratingAvg"] ?? 0),
     pricePaise,
     discountPercent: Number(body["discountPercent"] ?? 0),
     stock,

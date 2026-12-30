@@ -17,23 +17,29 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAppDispatch, useAuth } from "@/hooks";
+import { isVendorApprovedAndActive, normalizeVendorAccountStatus } from "@/lib/vendor-auth";
 import { vendorService } from "@/services/vendor.service";
 import { logoutUser } from "@/store/slices/authSlice";
 import type { Vendor } from "@/types";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/common/BrandLogo";
 import { LoadingSkeleton } from "@/components/common/States";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 
+const PUBLIC_VENDOR_PATHS = ["/vendor/login", "/vendor/register"];
+const ONBOARDING_VENDOR_PATHS = ["/vendor/kyc", "/vendor/kyc-status"];
+
 const VENDOR_NAV = [
-  { href: "/vendor", label: "Analytics", icon: LayoutDashboard, exact: true },
+  { href: "/vendor", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/vendor/products", label: "Products & SKUs", icon: Package },
   { href: "/vendor/orders", label: "Orders & Shipping", icon: ShoppingBag },
   { href: "/vendor/earnings", label: "Earnings & Settlements", icon: IndianRupee },
   { href: "/vendor/reports", label: "Sales Reports", icon: BarChart3 },
   { href: "/vendor/store", label: "Store Management", icon: Store },
   { href: "/vendor/profile", label: "Profile & Bank", icon: UserCheck },
-  { href: "/vendor/kyc", label: "KYC Status", icon: FileCheck2 },
+  { href: "/vendor/kyc", label: "KYC Submission", icon: FileCheck2 },
+  { href: "/vendor/kyc-status", label: "KYC Status", icon: FileCheck2 },
 ];
 
 export function VendorShell({ children }: { children: ReactNode }) {
@@ -43,43 +49,58 @@ export function VendorShell({ children }: { children: ReactNode }) {
   const { user, initialized } = useAuth();
   const [vendor, setVendor] = useState<Vendor | null | undefined>(undefined);
 
+  const isPublicVendorRoute = PUBLIC_VENDOR_PATHS.includes(pathname);
+  const isOnboardingRoute = ONBOARDING_VENDOR_PATHS.includes(pathname);
+
   useEffect(() => {
-    if (!initialized) return;
+    if (isPublicVendorRoute || !initialized) return;
     if (!user) {
-      router.replace("/login");
+      const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+      router.replace(`/vendor/login${next}`);
       return;
     }
-    void vendorService.getMyVendorProfile().then(setVendor);
-  }, [initialized, user, router]);
-
-  const handleLogout = async () => {
-    await dispatch(logoutUser());
-    toast.success("Signed out");
-    router.push("/login");
+  let active = true;
+  void vendorService
+    .getMyVendorProfile()
+    .then((v) => {
+      if (active) setVendor(v);
+    })
+    .catch(() => {
+      if (active) setVendor(null);
+    });
+  return () => {
+    active = false;
   };
+}, [initialized, user, router, isPublicVendorRoute, pathname]);
 
-  if (!initialized || !user || vendor === undefined) {
-    return (
-      <div className="mx-auto max-w-6xl px-4 py-12">
-        <LoadingSkeleton rows={5} />
-      </div>
-    );
-  }
+if (isPublicVendorRoute) {
+  return <>{children}</>;
+}
 
-  const hasVendorRole = user.role === "vendor" || user.roles.includes("vendor");
-  const isAccountActive = !user.isBlocked && user.isActive !== false && user.status === "active";
-  const isApprovedVendor = Boolean(
-    hasVendorRole && isAccountActive && (!vendor || (vendor.approvalStatus === "approved" && vendor.accountStatus === "active")),
+const handleLogout = async () => {
+  await dispatch(logoutUser());
+  toast.success("Signed out");
+  router.push("/vendor/login");
+};
+
+if (!initialized || !user || vendor === undefined) {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <LoadingSkeleton rows={5} />
+    </div>
   );
-  const canViewRoute = isAccountActive && ((pathname === "/vendor/kyc" && (hasVendorRole || user.role === "customer")) || isApprovedVendor);
+}
 
-  if (!hasVendorRole && pathname !== "/vendor/kyc") {
+const hasVendorRole = user.role === "vendor" || user.roles.includes("vendor");
+const isAccountActive = !user.isBlocked && user.isActive !== false && user.status === "active";
+
+  if (!hasVendorRole && !isOnboardingRoute) {
     return (
       <div className="mx-auto max-w-md px-4 py-20 text-center">
         <ShieldAlert className="mx-auto size-10 text-destructive" />
         <h1 className="mt-4 text-xl font-bold text-secondary">Unauthorized Access</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your role (<strong>{user.role}</strong>) does not have permission to access Vendor Dashboard.
+          Your role (<strong>{user.role}</strong>) does not have permission to access Vendor Central.
         </p>
         <Button asChild className="mt-5">
           <Link href={user.role === "admin" ? "/admin/dashboard" : "/customer/dashboard"}>
@@ -89,6 +110,14 @@ export function VendorShell({ children }: { children: ReactNode }) {
       </div>
     );
   }
+
+  const vendorStatus = vendor
+    ? normalizeVendorAccountStatus(vendor as unknown as Record<string, unknown>)
+    : "pending_kyc";
+  const isApproved = Boolean(
+    vendor && isVendorApprovedAndActive(vendor as unknown as Record<string, unknown>),
+  );
+  const canViewRoute = isAccountActive && (isOnboardingRoute || (hasVendorRole && isApproved));
 
   return (
     <div className="min-h-screen bg-muted/30 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
@@ -100,8 +129,8 @@ export function VendorShell({ children }: { children: ReactNode }) {
         <nav className="mt-6 flex flex-1 flex-col gap-1 overflow-y-auto">
           {VENDOR_NAV.map((item) => {
             const active = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                ? pathname === item.href || (item.href === "/vendor" && pathname === "/vendor/dashboard")
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -140,6 +169,7 @@ export function VendorShell({ children }: { children: ReactNode }) {
             <span className="hidden text-sm font-semibold text-secondary lg:inline">
               {vendor?.storeName ?? "Vendor Onboarding"}
             </span>
+            <StatusBadge status={vendorStatus} />
           </div>
           <div className="flex items-center gap-3 text-xs">
             <Link href="/" className="font-medium text-primary hover:underline">
@@ -154,8 +184,8 @@ export function VendorShell({ children }: { children: ReactNode }) {
         <nav className="flex gap-1 overflow-x-auto border-b bg-card px-3 py-2 lg:hidden">
           {VENDOR_NAV.map((item) => {
             const active = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                ? pathname === item.href || (item.href === "/vendor" && pathname === "/vendor/dashboard")
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -177,15 +207,36 @@ export function VendorShell({ children }: { children: ReactNode }) {
           ) : (
             <div className="mx-auto max-w-lg rounded-2xl border bg-card p-8 text-center shadow-card">
               <ShieldAlert className="mx-auto size-10 text-warning" />
-              <h1 className="mt-4 text-xl font-bold text-secondary">Vendor Activation Required</h1>
+              <h1 className="mt-4 text-xl font-bold text-secondary">
+                {vendorStatus === "suspended"
+                  ? "Vendor Account Suspended"
+                  : vendorStatus === "under_review"
+                    ? "KYC Under Admin Review"
+                    : vendorStatus === "rejected"
+                      ? "KYC Application Rejected"
+                      : "Vendor KYC Approval Required"}
+              </h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 {vendor
-                  ? `Store "${vendor.storeName}" is currently "${vendor.approvalStatus}". Authorized vendor features require backend admin approval and active status.`
-                  : "Complete your vendor registration & KYC verification to access store, product, and order tools."}
+                ? vendor.rejectionReason && vendorStatus === "rejected"
+                ? `Rejected: ${vendor.rejectionReason}`
+                : `Store "${vendor.storeName}" is currently "${vendorStatus}". Full dashboard tools unlock after Admin approval.`
+                  : "Complete your vendor KYC verification to access store, product, and order tools."}
               </p>
-              <Button asChild className="mt-5">
-                <Link href="/vendor/kyc">Open KYC & Onboarding</Link>
-              </Button>
+              <div className="mt-5 flex justify-center gap-3">
+                <Button asChild>
+                  <Link href={vendorStatus === "pending_kyc" || vendorStatus === "rejected" ? "/vendor/kyc" : "/vendor/kyc-status"}>
+                    {vendorStatus === "pending_kyc"
+                      ? "Submit KYC Now"
+                      : vendorStatus === "rejected"
+                        ? "Resubmit KYC"
+                        : "View KYC Status"}
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/vendor/kyc-status">Account Status</Link>
+                </Button>
+              </div>
             </div>
           )}
         </main>
