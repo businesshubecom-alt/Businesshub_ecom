@@ -3,20 +3,21 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Crown,
   Gift,
   Lock,
-  Pause,
-  Play,
   ShieldCheck,
+  Sparkles,
   Star,
   Store,
 } from "lucide-react";
-import type { Category, MasterProduct, PromoBanner, Vendor } from "@/types";
+import type { AdvertisementBanner, Category, MasterProduct, PromoBanner, Vendor } from "@/types";
+import { AD_BANNER_THEMES } from "@/lib/banner-themes";
+import { isMockApiMode } from "@/lib/api";
+import { getMockDb } from "@/services/mocks/store";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "./ProductCard";
@@ -74,7 +75,8 @@ function RevealSection({
 }
 
 export function HomeView({
-  banners,
+  banners: initialBanners,
+  adBanners: initialAdBanners,
   categories,
   featured,
   trending,
@@ -82,20 +84,36 @@ export function HomeView({
   vendors,
 }: {
   banners: PromoBanner[];
+  adBanners: AdvertisementBanner[];
   categories: Category[];
   featured: MasterProduct[];
   trending: MasterProduct[];
   specialList: MasterProduct[];
   vendors: Vendor[];
 }) {
+  const [banners, setBanners] = useState<PromoBanner[]>(initialBanners);
+  const [adBanners, setAdBanners] = useState<AdvertisementBanner[]>(initialAdBanners);
   const [slide, setSlide] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focusedWithin, setFocusedWithin] = useState(false);
-  const [userPaused, setUserPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
-  const isPaused = userPaused || hovered || focusedWithin || prefersReducedMotion;
+  useEffect(() => {
+    if (!isMockApiMode()) return;
+    const db = getMockDb();
+    const activeHero = db.promoBanners
+      .filter((b) => b.isActive ?? true)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const activeAds = db.adBanners
+      .filter((b) => b.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    setBanners(activeHero);
+    setAdBanners(activeAds);
+    setSlide(0);
+  }, []);
+
+  const isPaused = hovered || focusedWithin || prefersReducedMotion;
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -111,7 +129,7 @@ export function HomeView({
     return () => window.clearInterval(id);
   }, [isPaused, banners.length]);
 
-  const activeBanner = banners[slide] ?? banners[0]!;
+  const activeBanner = banners[slide] ?? banners[0] ?? null;
   const allProducts = [...featured, ...trending, ...specialList];
 
   const getCategoryImage = (slug: string) =>
@@ -126,6 +144,7 @@ export function HomeView({
   return (
     <div>
       {/* Promotional Split Hero Carousel */}
+      {activeBanner ? (
       <section
         aria-label="Featured marketplace highlights"
         aria-roledescription="carousel"
@@ -211,58 +230,153 @@ export function HomeView({
               </div>
             </div>
           </div>
-
-          {banners.length > 1 ? (
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-blush/15 pt-4">
-              <div className="flex items-center gap-2" role="group" aria-label="Choose a banner">
-                {banners.map((b, idx) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    aria-label={`Banner ${idx + 1}: ${b.title}`}
-                    aria-current={idx === slide ? "true" : undefined}
-                    onClick={() => setSlide(idx)}
-                    className={cn(
-                      "h-2 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-ink",
-                      idx === slide ? "w-7 bg-crimson" : "w-2 bg-blush/40 hover:bg-blush/80",
-                    )}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setUserPaused((p) => !p)}
-                  aria-pressed={userPaused}
-                  aria-label={userPaused ? "Resume slideshow" : "Pause slideshow"}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-button)] border border-blush/25 bg-royal/65 px-3 text-xs font-medium text-blush transition-colors hover:bg-royal hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  {userPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-                  <span>{userPaused ? "Play" : "Pause"}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="Previous banner"
-                  onClick={() => setSlide((s) => (s - 1 + banners.length) % banners.length)}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-[var(--radius-button)] border border-blush/25 bg-royal/65 text-blush transition-colors hover:bg-royal hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  <ArrowLeft className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next banner"
-                  onClick={() => setSlide((s) => (s + 1) % banners.length)}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-[var(--radius-button)] border border-blush/25 bg-royal/65 text-blush transition-colors hover:bg-royal hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  <ArrowRight className="size-4" />
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
       </section>
+      ) : null}
 
       <div className="mx-auto max-w-7xl px-4">
+        {/* Admin-Managed Promotional Advertisement Banners */}
+        {adBanners.length > 0 ? (
+        <RevealSection className="mt-6 sm:mt-8">
+          {(visible) => {
+            const isMarquee = adBanners.length > 2;
+            const marqueeDurationSec = Math.max(18, adBanners.length * 7);
+
+            const renderAdCard = (
+              ad: AdvertisementBanner,
+              index: number,
+              options?: { spanClass?: string; keyPrefix?: string; isDuplicate?: boolean },
+            ) => {
+              const theme = AD_BANNER_THEMES[ad.theme] ?? AD_BANNER_THEMES.navy;
+              const isDuplicate = options?.isDuplicate ?? false;
+              return (
+                <div
+                  key={`${options?.keyPrefix ?? "ad"}-${ad.id}`}
+                  style={
+                    isMarquee
+                      ? undefined
+                      : ({ "--reveal-delay": `${Math.min(index, 5) * 70}ms` } as CSSProperties)
+                  }
+                  data-visible={visible ? "true" : "false"}
+                  className={cn(
+                    "flex",
+                    isMarquee
+                      ? "w-[85vw] max-w-[360px] shrink-0 sm:w-[480px] sm:max-w-none lg:w-[590px]"
+                      : cn("reveal-fade-up", options?.spanClass),
+                  )}
+                >
+                  <Link
+                    href={ad.ctaHref}
+                    tabIndex={isDuplicate ? -1 : undefined}
+                    className={cn(
+                      "group relative flex w-full flex-col justify-between gap-5 overflow-hidden rounded-[var(--radius-card)] p-5 shadow-[var(--shadow-card)] transition-[box-shadow] duration-300 ease-out hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-[208px] sm:flex-row sm:items-stretch sm:p-6",
+                      theme.surfaceClass,
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "pointer-events-none absolute -right-12 -bottom-12 size-44 rounded-full blur-3xl transition-transform duration-300 group-hover:scale-125",
+                        theme.glowClass,
+                      )}
+                    />
+                    <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between">
+                      <div>
+                        <span
+                          className={cn(
+                            "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase",
+                            theme.badgeClass,
+                          )}
+                        >
+                          <Sparkles className="size-3" aria-hidden="true" />
+                          {ad.badge}
+                        </span>
+                        <h2 className="mt-3 line-clamp-2 text-xl font-extrabold leading-tight tracking-tight text-white sm:text-2xl">
+                          {ad.title}
+                        </h2>
+                        <p className="mt-1.5 line-clamp-2 max-w-md text-xs leading-relaxed text-blush/90 sm:text-sm">
+                          {ad.description}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "mt-4 inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-button)] px-4 py-2 text-xs font-bold shadow-sm transition-colors sm:text-sm",
+                          theme.ctaClass,
+                        )}
+                      >
+                        {ad.ctaLabel}
+                        <ArrowRight
+                          className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </div>
+
+                    {ad.imageUrl ? (
+                      <div className="relative z-10 aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl bg-surface/10 ring-1 ring-white/25 shadow-[0_14px_30px_rgba(1,3,19,0.35)] sm:aspect-square sm:w-36 sm:self-center lg:w-40">
+                        <img
+                          src={ad.imageUrl}
+                          alt={isDuplicate ? "" : ad.title}
+                          loading="lazy"
+                          className="size-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-105"
+                        />
+                      </div>
+                    ) : null}
+                  </Link>
+                </div>
+              );
+            };
+
+            if (isMarquee) {
+              return (
+                <div
+                  role="region"
+                  aria-label="Promotional advertisements"
+                  className="ad-marquee-viewport no-scrollbar -mx-4 -my-3 overflow-hidden px-4 py-3 sm:mx-0 sm:px-0"
+                >
+                  <div
+                    className="ad-marquee-track flex w-max"
+                    style={{ animationDuration: `${marqueeDurationSec}s` }}
+                  >
+                    <div className="flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5">
+                      {adBanners.map((ad, index) =>
+                        renderAdCard(ad, index, { keyPrefix: "primary" }),
+                      )}
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="ad-marquee-duplicate flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5"
+                    >
+                      {adBanners.map((ad, index) =>
+                        renderAdCard(ad, index, { keyPrefix: "dup", isDuplicate: true }),
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div
+                role="region"
+                aria-label="Promotional advertisements"
+                className={cn(
+                  "grid grid-cols-1 gap-4 lg:gap-5",
+                  adBanners.length === 2 && "md:grid-cols-2 lg:grid-cols-12",
+                )}
+              >
+                {adBanners.map((ad, index) =>
+                  renderAdCard(ad, index, {
+                    spanClass:
+                      adBanners.length === 2 ? (index === 0 ? "lg:col-span-7" : "lg:col-span-5") : "",
+                  }),
+                )}
+              </div>
+            );
+          }}
+        </RevealSection>
+        ) : null}
+
         {/* Elevated Trust Cards */}
         <RevealSection className="mt-6 sm:mt-8">
           {(visible) => (
@@ -310,7 +424,7 @@ export function HomeView({
                 >
                   <div
                     className={cn(
-                      "group relative flex w-full items-center gap-4 overflow-hidden rounded-[var(--radius-card)] bg-surface px-5 py-5 ring-1 ring-border shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]",
+                      "group relative flex w-full items-center gap-4 overflow-hidden rounded-[var(--radius-card)] bg-surface px-5 py-5 ring-1 ring-border shadow-[var(--shadow-card)] transition-[box-shadow] duration-300 ease-out hover:shadow-[var(--shadow-card-hover)]",
                       ringHover,
                     )}
                   >
@@ -385,7 +499,7 @@ export function HomeView({
                     >
                       <Link
                         href={`/products?category=${cat.slug}`}
-                        className="group relative block aspect-[4/3] overflow-hidden rounded-[var(--radius-card)] bg-ink shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:aspect-[5/4]"
+                        className="group relative block aspect-[4/3] overflow-hidden rounded-[var(--radius-card)] bg-ink shadow-[var(--shadow-card)] transition-[box-shadow] duration-200 ease-out hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:aspect-[5/4]"
                       >
                         {categoryImage ? (
                           <img
@@ -549,7 +663,7 @@ export function HomeView({
                     data-visible={visible ? "true" : "false"}
                     className="reveal-fade-up flex"
                   >
-                    <div className="flex w-full flex-col justify-between rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]">
+                    <div className="flex w-full flex-col justify-between rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-[box-shadow,border-color] duration-200 hover:border-royal/30 hover:shadow-[var(--shadow-card-hover)]">
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="font-bold text-foreground">{vendor.storeName}</h3>

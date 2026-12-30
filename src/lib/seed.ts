@@ -1,6 +1,7 @@
 import { connectToDatabase } from "./mongodb";
 import { hashPassword } from "./server-auth";
 import {
+  AdBannerModel,
   AddressModel,
   BrandModel,
   CartModel,
@@ -11,6 +12,7 @@ import {
   MembershipPlanModel,
   OrderModel,
   ProductModel,
+  PromoBannerModel,
   ReferralModel,
   SettlementModel,
   SubscriptionModel,
@@ -21,6 +23,7 @@ import {
   WithdrawalModel,
 } from "@/models";
 import {
+  mockAdBanners,
   mockAddresses,
   mockBrands,
   mockCartItems,
@@ -31,6 +34,7 @@ import {
   mockMembershipPlans,
   mockOrders,
   mockProducts,
+  mockPromoBanners,
   mockReferralNodes,
   mockSubscriptions,
   mockUsers,
@@ -73,9 +77,19 @@ async function ensureDemoUsersAndWallets() {
   }
 }
 
+async function ensureBannerSeeds() {
+  if ((await PromoBannerModel.countDocuments()) === 0) {
+    await PromoBannerModel.insertMany(mockPromoBanners);
+  }
+  if ((await AdBannerModel.countDocuments()) === 0) {
+    await AdBannerModel.insertMany(mockAdBanners);
+  }
+}
+
 async function runSeed() {
   await connectToDatabase();
   await ensureDemoUsersAndWallets();
+  await ensureBannerSeeds();
 
   const existingCategories = await CategoryModel.countDocuments();
   if (existingCategories > 0) return;

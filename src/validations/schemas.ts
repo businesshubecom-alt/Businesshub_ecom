@@ -97,3 +97,48 @@ export const contestSchema = z.object({
   eligibilityRule: z.string().trim().min(5, "Specify eligibility rule"),
   contestDate: z.string().min(4, "Select contest date"),
 });
+
+const safeHrefSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a destination link")
+  .refine(
+    (v) => v.startsWith("/") || v.startsWith("https://") || v.startsWith("http://"),
+    "Link must start with /, https://, or http://",
+  );
+
+const safeImageUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (v) =>
+      v === "" ||
+      v.startsWith("/") ||
+      v.startsWith("https://") ||
+      v.startsWith("http://") ||
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(v),
+    "Please upload a valid PNG, JPG, WebP, or GIF image",
+  );
+
+export const promoBannerSchema = z.object({
+  eyebrow: z.string().trim().min(2, "Enter eyebrow text").max(60),
+  title: z.string().trim().min(3, "Enter headline").max(120),
+  subtitle: z.string().trim().min(5, "Enter subtitle").max(260),
+  ctaLabel: z.string().trim().min(2, "Enter button label").max(40),
+  ctaHref: safeHrefSchema,
+  imageUrl: safeImageUrlSchema.refine((v) => v.length > 0, "Enter an image URL"),
+  sortOrder: z.coerce.number().int().min(1).max(999).default(1),
+  isActive: z.boolean().default(true),
+});
+
+export const adBannerSchema = z.object({
+  badge: z.string().trim().min(2, "Enter badge text").max(60),
+  title: z.string().trim().min(3, "Enter headline").max(100),
+  description: z.string().trim().min(5, "Enter description").max(220),
+  ctaLabel: z.string().trim().min(2, "Enter button label").max(40),
+  ctaHref: safeHrefSchema,
+  imageUrl: safeImageUrlSchema.default(""),
+  theme: z.enum(["navy", "crimson", "royal", "ink"]).default("navy"),
+  sortOrder: z.coerce.number().int().min(1).max(999).default(1),
+  isActive: z.boolean().default(true),
+});
