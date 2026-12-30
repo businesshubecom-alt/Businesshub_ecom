@@ -120,7 +120,60 @@ export interface MasterProduct {
   createdAt: string;
 }
 
-export type VendorApprovalStatus = "pending" | "under_review" | "info_requested" | "approved" | "rejected";
+export type VendorApprovalStatus =
+  | "pending"
+  | "pending_kyc"
+  | "under_review"
+  | "info_requested"
+  | "approved"
+  | "rejected";
+
+export type VendorKycStatus =
+  | "not_submitted"
+  | "pending_kyc"
+  | "under_review"
+  | "approved"
+  | "rejected";
+
+export type VendorAccountStatus =
+  | "pending_kyc"
+  | "under_review"
+  | "approved"
+  | "rejected"
+  | "active"
+  | "inactive"
+  | "suspended";
+
+export interface VendorKycDocument {
+  id: string;
+  name: string;
+  docType?: string;
+  url: string;
+  publicId?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  verified: boolean;
+  uploadedAt?: string;
+}
+
+export interface VendorApprovalHistoryEntry {
+  action: string;
+  status: string;
+  reason?: string | null;
+  adminId?: string | null;
+  timestamp: string;
+}
+
+export interface VendorNotification {
+  id: string;
+  userId: string;
+  vendorId?: string | null;
+  type: "order" | "product" | "kyc" | "settlement" | "admin";
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
 
 export interface VendorBankDetails {
   accountHolderName: string;
@@ -136,6 +189,7 @@ export interface Vendor {
   vendorCode: string;
   storeName: string;
   storeSlug: string;
+  businessType?: string;
   storeDescription: string;
   logoUrl: string | null;
   contactEmail: string;
@@ -143,14 +197,23 @@ export interface Vendor {
   address: string;
   city: string;
   approvalStatus: VendorApprovalStatus;
-  accountStatus: AccountStatus;
-  kycDocuments: { id: string; name: string; url: string; verified: boolean }[];
+  kycStatus?: VendorKycStatus;
+  accountStatus: VendorAccountStatus;
+  panNumber?: string | null;
+  gstNumber?: string | null;
+  kycDocuments: VendorKycDocument[];
   bankDetails?: VendorBankDetails;
+  approvalHistory?: VendorApprovalHistoryEntry[];
+  approvedAt?: string | null;
+  approvedByAdminId?: string | null;
+  rejectedAt?: string | null;
+  rejectedByAdminId?: string | null;
   ratingAvg: number;
   totalSalesPaise: number;
   totalOrders: number;
   rejectionReason?: string | null;
   createdAt: string;
+  updatedAt?: string | null;
 }
 
 export interface VendorSettlement {

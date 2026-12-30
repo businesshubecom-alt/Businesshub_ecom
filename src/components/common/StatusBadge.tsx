@@ -11,6 +11,8 @@ const TONES: Record<string, string> = {
   completed: "bg-success/12 text-success border-success/20",
   distributed: "bg-success/12 text-success border-success/20",
   pending: "bg-warning/15 text-warning border-warning/25",
+  pending_kyc: "bg-warning/15 text-warning border-warning/25",
+  not_submitted: "bg-muted text-muted-foreground border-border",
   mock_pending: "bg-warning/15 text-warning border-warning/25",
   pending_payment: "bg-warning/15 text-warning border-warning/25",
   placed: "bg-warning/15 text-warning border-warning/25",

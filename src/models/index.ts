@@ -1,6 +1,9 @@
 import mongoose, { Schema, type Model } from "mongoose";
 
 function createModel<T>(name: string, schema: Schema<T>): Model<T> {
+  if (process.env.NODE_ENV !== "production" && mongoose.models[name]) {
+    mongoose.deleteModel(name);
+  }
   return (mongoose.models[name] as Model<T> | undefined) ?? mongoose.model<T>(name, schema);
 }
 
@@ -87,10 +90,11 @@ const BrandSchema = new Schema(
 const VendorSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    userId: { type: String, required: true, index: true },
+    userId: { type: String, required: true, unique: true, index: true },
     vendorCode: { type: String, required: true, unique: true },
     storeName: { type: String, required: true },
     storeSlug: { type: String, required: true },
+    businessType: { type: String, default: "Proprietorship" },
     storeDescription: { type: String, default: "" },
     logoUrl: { type: String, default: null },
     contactEmail: { type: String, required: true },
@@ -99,12 +103,38 @@ const VendorSchema = new Schema(
     city: { type: String, required: true },
     approvalStatus: {
       type: String,
-      enum: ["pending", "under_review", "info_requested", "approved", "rejected"],
-      default: "pending",
+      enum: ["pending", "pending_kyc", "under_review", "info_requested", "approved", "rejected"],
+      default: "pending_kyc",
     },
-    accountStatus: { type: String, enum: ["active", "inactive", "suspended"], default: "active" },
+    kycStatus: {
+      type: String,
+      enum: ["not_submitted", "pending_kyc", "under_review", "approved", "rejected"],
+      default: "pending_kyc",
+    },
+    accountStatus: {
+      type: String,
+      enum: ["pending_kyc", "under_review", "approved", "rejected", "active", "inactive", "suspended"],
+      default: "pending_kyc",
+    },
+    panNumber: { type: String, default: null },
+    gstNumber: { type: String, default: null },
     kycDocuments: {
-      type: [new Schema({ id: String, name: String, url: String, verified: Boolean }, { _id: false })],
+      type: [
+        new Schema(
+          {
+            id: String,
+            name: String,
+            docType: { type: String, default: "supporting" },
+            url: String,
+            publicId: { type: String, default: "" },
+            mimeType: { type: String, default: "" },
+            sizeBytes: { type: Number, default: 0 },
+            verified: { type: Boolean, default: false },
+            uploadedAt: { type: String, default: "" },
+          },
+          { _id: false },
+        ),
+      ],
       default: [],
     },
     bankDetails: {
@@ -120,10 +150,48 @@ const VendorSchema = new Schema(
       ),
       required: false,
     },
+    approvalHistory: {
+      type: [
+        new Schema(
+          {
+            action: { type: String, required: true },
+            status: { type: String, required: true },
+            reason: { type: String, default: null },
+            adminId: { type: String, default: null },
+            timestamp: { type: String, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    approvedAt: { type: String, default: null },
+    approvedByAdminId: { type: String, default: null },
+    rejectedAt: { type: String, default: null },
+    rejectedByAdminId: { type: String, default: null },
     ratingAvg: { type: Number, default: 0 },
     totalSalesPaise: { type: Number, default: 0 },
     totalOrders: { type: Number, default: 0 },
     rejectionReason: { type: String, default: null },
+    createdAt: { type: String, required: true },
+    updatedAt: { type: String, default: null },
+  },
+  { versionKey: false },
+);
+
+const NotificationSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    vendorId: { type: String, default: null, index: true },
+    type: {
+      type: String,
+      enum: ["order", "product", "kyc", "settlement", "admin"],
+      default: "admin",
+    },
+    title: { type: String, required: true },
+    message: { type: String, required: true },
+    isRead: { type: Boolean, default: false },
     createdAt: { type: String, required: true },
   },
   { versionKey: false },
