@@ -54,6 +54,7 @@ export const addressSchema = z.object({
 export const vendorProductSchema = z.object({
   name: z.string().trim().min(2, "Enter product name").max(160),
   categoryId: z.string().min(1, "Select a category"),
+  subcategoryId: z.string().optional().or(z.literal("")),
   brandId: z.string().min(1, "Select a brand"),
   sku: z.string().trim().min(2, "Enter a SKU code").max(40),
   priceRupees: z.coerce.number().min(1, "Price must be at least ₹1"),
@@ -62,6 +63,36 @@ export const vendorProductSchema = z.object({
   deliveryChargeRupees: z.coerce.number().min(0),
   estimatedDeliveryDays: z.string().trim().min(1, "Enter delivery ETA"),
   description: z.string().trim().min(10, "Describe the product (min 10 chars)"),
+});
+
+export const categoryAttributeSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Attribute key is required")
+    .max(50)
+    .regex(/^[a-zA-Z0-9_]+$/, "Attribute key may contain letters, numbers, and underscores"),
+  label: z.string().trim().min(1, "Attribute label is required").max(80),
+  type: z.enum(["text", "number", "select", "boolean"]),
+  required: z.boolean().default(false),
+  options: z.array(z.string().trim().min(1)).default([]),
+});
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2, "Category name must be at least 2 characters").max(100),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must use lowercase letters, numbers, and hyphens")
+    .optional()
+    .or(z.literal("")),
+  parentCategory: z.string().trim().nullable().optional(),
+  image: z.string().trim().optional().or(z.literal("")),
+  description: z.string().trim().max(500).optional().or(z.literal("")),
+  attributes: z.array(categoryAttributeSchema).default([]),
+  isActive: z.boolean().default(true),
+  displayOrder: z.coerce.number().int().min(0).max(9999).default(0),
 });
 
 export const bankDetailsSchema = z.object({

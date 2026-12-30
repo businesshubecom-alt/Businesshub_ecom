@@ -22,8 +22,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector, useAuth } from "@/hooks";
+import { categoryService } from "@/services/category.service";
 import { logoutUser } from "@/store/slices/authSlice";
-import { mockCategories } from "@/services/mocks/db";
+import type { Category } from "@/types";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/common/BrandLogo";
 import {
@@ -65,7 +66,21 @@ export function CustomerShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [badgeBounceKey, setBadgeBounceKey] = useState(0);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const prevCartCount = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void categoryService
+      .listCategories({ rootOnly: true, includeInactive: false })
+      .then((cats) => {
+        if (active) setCategories(cats);
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -193,21 +208,32 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                     <span>All Products</span>
                     <ChevronRight className="size-4 text-muted-foreground" />
                   </Link>
-                  {mockCategories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      href={`/products?category=${cat.slug}`}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between rounded-[var(--radius-button)] px-3 py-2.5 text-sm font-medium transition-colors hover:bg-blush/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                        activeCategory === cat.slug
-                          ? "bg-blush font-semibold text-royal"
-                          : "text-foreground",
-                      )}
-                    >
-                      <span>{cat.name}</span>
-                      <ChevronRight className="size-4 text-muted-foreground" />
-                    </Link>
+                  {categories.map((cat) => (
+                    <div key={cat.id} className="space-y-0.5">
+                      <Link
+                        href={`/products?category=${cat.slug}`}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between rounded-[var(--radius-button)] px-3 py-2.5 text-sm font-medium transition-colors hover:bg-blush/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                          activeCategory === cat.slug
+                            ? "bg-blush font-semibold text-royal"
+                            : "text-foreground",
+                        )}
+                      >
+                        <span>{cat.name}</span>
+                        <ChevronRight className="size-4 text-muted-foreground" />
+                      </Link>
+                      {cat.subcategories.map((sub) => (
+                        <Link
+                          key={sub.id}
+                          href={`/products?category=${cat.slug}&subcategory=${sub.id}`}
+                          onClick={() => setMobileOpen(false)}
+                          className="block rounded-[var(--radius-button)] py-1.5 pr-3 pl-6 text-xs text-muted-foreground hover:bg-blush/60 hover:text-royal"
+                        >
+                          ↳ {sub.name}
+                        </Link>
+                      ))}
+                    </div>
                   ))}
                 </div>
 
@@ -262,7 +288,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                 <Link href="/products">All Products</Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {mockCategories.map((cat) => (
+              {categories.map((cat) => (
                 <DropdownMenuItem key={cat.id} asChild>
                   <Link href={`/products?category=${cat.slug}`}>{cat.name}</Link>
                 </DropdownMenuItem>
@@ -380,7 +406,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
             <Link href="/products" className={navPill(pathname === "/products" && !activeCategory)}>
               All Products
             </Link>
-            {mockCategories.map((cat) => (
+            {categories.map((cat) => (
               <Link
                 key={cat.id}
                 href={`/products?category=${cat.slug}`}
@@ -435,6 +461,6 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </footer>
-    </div>
+    </div >
   );
 }

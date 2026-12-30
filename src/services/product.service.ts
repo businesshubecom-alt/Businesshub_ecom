@@ -115,6 +115,7 @@ export const productService = {
     name: string;
     description: string;
     categoryId: string;
+    subcategoryId?: string;
     brandId: string;
     sku: string;
     pricePaise: number;
@@ -123,6 +124,7 @@ export const productService = {
     deliveryChargePaise: number;
     estimatedDeliveryDays: string;
     images: string[];
+    attributes?: Record<string, string | number | boolean>;
     vendorId: string;
     vendorName: string;
   }): Promise<MasterProduct> {

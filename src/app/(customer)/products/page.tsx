@@ -32,19 +32,26 @@ export default function ProductsPage() {
   const [sort, setSort] = useState<"newest" | "price_asc" | "price_desc" | "rating" | "popular">("newest");
   const [page, setPage] = useState(1);
 
-  const debouncedQ = useDebounce(q, 250);
+  const debouncedQ = useDebounce(q, 300);
+  const debouncedMinPrice = useDebounce(minPrice, 350);
+  const debouncedMaxPrice = useDebounce(maxPrice, 350);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const initialQ = params.get("q");
     const initialCat = params.get("category");
+    const initialSub = params.get("subcategory");
     const initialSort = params.get("sort");
     if (initialQ) setQ(initialQ);
     if (initialCat) setCategory(initialCat);
+    if (initialSub) setSubcategory(initialSub);
     if (initialSort === "popular" || initialSort === "rating" || initialSort === "price_asc" || initialSort === "price_desc") {
       setSort(initialSort);
     }
-    void Promise.all([categoryService.listCategories(), categoryService.listBrands()]).then(([cats, brs]) => {
+    void Promise.all([
+      categoryService.listCategories({ includeInactive: false }),
+      categoryService.listBrands(),
+    ]).then(([cats, brs]) => {
       setCategories(cats);
       setBrands(brs);
     });
@@ -59,8 +66,8 @@ export default function ProductsPage() {
         ...(category !== "all" ? { category } : {}),
         ...(subcategory !== "all" ? { subcategory } : {}),
         ...(brand !== "all" ? { brand } : {}),
-        ...(minPrice ? { minPrice: Number(minPrice) } : {}),
-        ...(maxPrice ? { maxPrice: Number(maxPrice) } : {}),
+        ...(debouncedMinPrice ? { minPrice: Number(debouncedMinPrice) } : {}),
+        ...(debouncedMaxPrice ? { maxPrice: Number(debouncedMaxPrice) } : {}),
         inStockOnly,
         sort,
         page,
@@ -76,7 +83,7 @@ export default function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [debouncedQ, category, subcategory, brand, minPrice, maxPrice, inStockOnly, sort, page]);
+  }, [debouncedQ, category, subcategory, brand, debouncedMinPrice, debouncedMaxPrice, inStockOnly, sort, page]);
 
   const activeCategoryObj = categories.find((c) => c.slug === category);
 
@@ -144,8 +151,8 @@ export default function ProductsPage() {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={c.slug}>{c.name}</SelectItem>
+                {categories.filter((c) => !c.parentCategory).map((cat) => (
+                  <SelectItem key={cat.id} value={cat.slug}>{cat.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

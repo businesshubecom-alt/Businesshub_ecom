@@ -3,7 +3,7 @@ import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequ
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
 
 export const isMockApiMode = (): boolean =>
-  (process.env.NEXT_PUBLIC_API_MODE ?? "mock").toLowerCase() !== "live";
+  (process.env.NEXT_PUBLIC_API_MODE ?? "live").toLowerCase() === "mock";
 
 /**
  * Centralized Axios client configured for same-origin HTTP-only cookie

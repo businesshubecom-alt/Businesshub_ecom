@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { buildCategoryList, isCategoryEffectivelyActive } from "@/lib/category-helpers";
 import { ensureSeeded } from "@/lib/seed";
 import { CategoryModel, ProductModel, VendorModel } from "@/models";
 import { mockPromoBanners } from "@/services/mocks/db";
-import type { Category, MasterProduct, Vendor } from "@/types";
+import type { MasterProduct, Vendor } from "@/types";
 import { HomeView } from "@/components/customer/HomeView";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +23,19 @@ export default async function HomePage() {
   ]);
 
   const toPlain = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
-  const categories = toPlain<Category[]>(rawCategories);
-  const approved = toPlain<MasterProduct[]>(rawProducts);
+  const plainCategories = toPlain<Array<Record<string, unknown>>>(rawCategories);
+  const catById = new Map(plainCategories.map((c) => [String(c["id"]), c]));
+  const activeCatIds = new Set(
+    plainCategories
+      .filter((c) => isCategoryEffectivelyActive(String(c["id"]), catById))
+      .map((c) => String(c["id"])),
+  );
+  const categories = buildCategoryList(plainCategories, { includeInactive: false }).filter(
+    (c) => !c.parentCategory,
+  );
+  const approved = toPlain<MasterProduct[]>(rawProducts).filter(
+    (p) => activeCatIds.has(p.categoryId) && (!p.subcategoryId || activeCatIds.has(p.subcategoryId) || !catById.has(p.subcategoryId)),
+  );
   const vendors = toPlain<Vendor[]>(rawVendors);
 
   const featured = approved.filter((p) => p.isFeatured).slice(0, 4);
