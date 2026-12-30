@@ -1,5 +1,6 @@
 import type {
   Address,
+  AdvertisementBanner,
   Brand,
   CartItem,
   Category,
@@ -10,6 +11,7 @@ import type {
   MasterProduct,
   MembershipPlan,
   MembershipSubscription,
+  PromoBanner,
   ReferralNode,
   User,
   UserRole,
@@ -20,6 +22,7 @@ import type {
   WithdrawalRequest,
 } from "@/types";
 import {
+  mockAdBanners,
   mockAddresses,
   mockBrands,
   mockCartItems,
@@ -30,6 +33,7 @@ import {
   mockMembershipPlans,
   mockOrders,
   mockProducts,
+  mockPromoBanners,
   mockReferralNodes,
   mockSubscriptions,
   mockUsers,
@@ -61,6 +65,8 @@ export interface MockDbState {
   withdrawals: WithdrawalRequest[];
   settlements: VendorSettlement[];
   contests: DailyContest[];
+  promoBanners: PromoBanner[];
+  adBanners: AdvertisementBanner[];
 }
 
 function clone<T>(value: T): T {
@@ -95,6 +101,8 @@ function createInitialState(): MockDbState {
     withdrawals: clone(mockWithdrawals),
     settlements: clone(mockVendorSettlements),
     contests: clone(mockContests),
+    promoBanners: clone(mockPromoBanners),
+    adBanners: clone(mockAdBanners),
   };
 }
 
@@ -104,7 +112,12 @@ export function getMockDb(): MockDbState {
   if (typeof window !== "undefined") {
     try {
       const raw = window.sessionStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as MockDbState;
+      if (raw) {
+        const parsed = JSON.parse(raw) as MockDbState;
+        if (!Array.isArray(parsed.promoBanners)) parsed.promoBanners = clone(mockPromoBanners);
+        if (!Array.isArray(parsed.adBanners)) parsed.adBanners = clone(mockAdBanners);
+        return parsed;
+      }
     } catch {
       // fall through to initial state
     }

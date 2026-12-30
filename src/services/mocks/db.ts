@@ -1,5 +1,6 @@
 import type {
   Address,
+  AdvertisementBanner,
   Brand,
   CartItem,
   Category,
@@ -76,6 +77,8 @@ export const mockPromoBanners: PromoBanner[] = [
     ctaLabel: "Browse Catalogue",
     ctaHref: "/products",
     imageUrl: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1400",
+    isActive: true,
+    sortOrder: 1,
   },
   {
     id: "banner-2",
@@ -85,6 +88,8 @@ export const mockPromoBanners: PromoBanner[] = [
     ctaLabel: "Explore Membership",
     ctaHref: "/account/membership",
     imageUrl: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=1400",
+    isActive: true,
+    sortOrder: 2,
   },
   {
     id: "banner-3",
@@ -94,6 +99,36 @@ export const mockPromoBanners: PromoBanner[] = [
     ctaLabel: "Shop Fashion",
     ctaHref: "/products?category=fashion",
     imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=1400",
+    isActive: true,
+    sortOrder: 3,
+  },
+];
+
+export const mockAdBanners: AdvertisementBanner[] = [
+  {
+    id: "ad-1",
+    badge: "Sponsored · Electronics",
+    title: "Upgrade Your Daily Tech Setup",
+    description:
+      "Compare deals on wireless audio, smartwatches & accessories from KYC-verified sellers.",
+    ctaLabel: "Shop Electronics",
+    ctaHref: "/products?category=electronics",
+    imageUrl: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900",
+    theme: "navy",
+    isActive: true,
+    sortOrder: 1,
+  },
+  {
+    id: "ad-2",
+    badge: "Featured Ad · Trending",
+    title: "Style & Home Picks, Up to 15% Off",
+    description: "Curated fashion and living essentials ready to ship in a single checkout.",
+    ctaLabel: "Explore Deals",
+    ctaHref: "/products?sort=popular",
+    imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=900",
+    theme: "crimson",
+    isActive: true,
+    sortOrder: 2,
   },
 ];
 

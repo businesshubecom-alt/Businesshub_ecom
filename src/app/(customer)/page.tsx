@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { ensureSeeded } from "@/lib/seed";
-import { CategoryModel, ProductModel, VendorModel } from "@/models";
-import { mockPromoBanners } from "@/services/mocks/db";
-import type { Category, MasterProduct, Vendor } from "@/types";
+import { AdBannerModel, CategoryModel, ProductModel, PromoBannerModel, VendorModel } from "@/models";
+import type { AdvertisementBanner, Category, MasterProduct, PromoBanner, Vendor } from "@/types";
 import { HomeView } from "@/components/customer/HomeView";
 
 export const dynamic = "force-dynamic";
@@ -15,16 +14,20 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   await ensureSeeded();
-  const [rawCategories, rawProducts, rawVendors] = await Promise.all([
+  const [rawCategories, rawProducts, rawVendors, rawHeroBanners, rawAdBanners] = await Promise.all([
     CategoryModel.find({}, { _id: 0 }).lean(),
     ProductModel.find({ approvalStatus: "approved" }, { _id: 0 }).lean(),
     VendorModel.find({ approvalStatus: "approved", accountStatus: "active" }, { _id: 0 }).lean(),
+    PromoBannerModel.find({ isActive: { $ne: false } }, { _id: 0 }).sort({ sortOrder: 1, id: 1 }).lean(),
+    AdBannerModel.find({ isActive: { $ne: false } }, { _id: 0 }).sort({ sortOrder: 1, id: 1 }).lean(),
   ]);
 
   const toPlain = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
   const categories = toPlain<Category[]>(rawCategories);
   const approved = toPlain<MasterProduct[]>(rawProducts);
   const vendors = toPlain<Vendor[]>(rawVendors);
+  const heroBanners = toPlain<PromoBanner[]>(rawHeroBanners);
+  const adBanners = toPlain<AdvertisementBanner[]>(rawAdBanners);
 
   const featured = approved.filter((p) => p.isFeatured).slice(0, 4);
   const trending = approved.filter((p) => p.isTrending).slice(0, 4);
@@ -32,7 +35,8 @@ export default async function HomePage() {
 
   return (
     <HomeView
-      banners={mockPromoBanners}
+      banners={heroBanners}
+      adBanners={adBanners}
       categories={categories}
       featured={featured}
       trending={trending}

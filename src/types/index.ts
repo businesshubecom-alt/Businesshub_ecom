@@ -432,6 +432,8 @@ export interface DailyContest {
   prizeDistributionStatus: "pending" | "distributed";
 }
 
+export type AdBannerTheme = "navy" | "crimson" | "royal" | "ink";
+
 export interface PromoBanner {
   id: string;
   eyebrow: string;
@@ -440,6 +442,21 @@ export interface PromoBanner {
   ctaLabel: string;
   ctaHref: string;
   imageUrl: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface AdvertisementBanner {
+  id: string;
+  badge: string;
+  title: string;
+  description: string;
+  ctaLabel: string;
+  ctaHref: string;
+  imageUrl: string;
+  theme: AdBannerTheme;
+  isActive: boolean;
+  sortOrder: number;
 }
 
 export interface ApiResponse<T> {

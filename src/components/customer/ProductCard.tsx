@@ -80,7 +80,7 @@ export function ProductCard({
   };
 
   const card = (
-    <article className="group relative flex flex-1 flex-col rounded-[var(--radius-card)] bg-surface p-2.5 ring-1 ring-border/75 shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]">
+    <article className="group relative flex flex-1 flex-col rounded-[var(--radius-card)] bg-surface p-2.5 ring-1 ring-border/75 shadow-[var(--shadow-card)] transition-shadow duration-300 ease-out hover:ring-royal/35 hover:shadow-[var(--shadow-card-hover)]">
       <div className="group/image relative overflow-hidden rounded-xl bg-blush/40">
         <Link
           href={`/product/${product.id}`}
@@ -141,7 +141,7 @@ export function ProductCard({
 
         <Link
           href={`/product/${product.id}`}
-          className="mt-0.5 line-clamp-2 rounded-sm text-sm font-semibold leading-snug text-foreground transition-colors hover:text-crimson focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-0.5 line-clamp-2 min-h-[2.45rem] rounded-sm text-sm font-semibold leading-snug text-foreground transition-colors hover:text-crimson focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           {product.name}
         </Link>

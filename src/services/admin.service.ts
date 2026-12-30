@@ -1,10 +1,12 @@
-import { apiGet, apiPatch, apiPost, isMockApiMode } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, isMockApiMode } from "@/lib/api";
 import type {
   AccountStatus,
+  AdvertisementBanner,
   ApiResponse,
   DailyContest,
   MasterOrder,
   MasterProduct,
+  PromoBanner,
   User,
   UserRole,
   Vendor,
@@ -20,6 +22,11 @@ export interface AdminOverviewStats {
   totalSalesPaise: number;
   membershipRevenuePaise: number;
   pendingWithdrawalsCount: number;
+}
+
+export interface AdminBannersResponse {
+  heroBanners: PromoBanner[];
+  adBanners: AdvertisementBanner[];
 }
 
 export const adminService = {
@@ -200,5 +207,101 @@ export const adminService = {
       prizeDistributionStatus,
     });
     return res.data;
+  },
+
+  async listBanners(): Promise<AdminBannersResponse> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      return {
+        heroBanners: [...db.promoBanners].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
+        adBanners: [...db.adBanners].sort((a, b) => a.sortOrder - b.sortOrder),
+      };
+    }
+    const res = await apiGet<ApiResponse<AdminBannersResponse>>("/admin/banners");
+    return res.data;
+  },
+
+  async createHeroBanner(input: Omit<PromoBanner, "id">): Promise<PromoBanner> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      const created: PromoBanner = { ...input, id: `banner-${crypto.randomUUID().slice(0, 6)}` };
+      db.promoBanners.push(created);
+      saveMockDb(db);
+      return created;
+    }
+    const res = await apiPost<ApiResponse<PromoBanner>>("/admin/banners", { kind: "hero", ...input });
+    return res.data;
+  },
+
+  async updateHeroBanner(id: string, patch: Partial<Omit<PromoBanner, "id">>): Promise<PromoBanner> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      let updated: PromoBanner | null = null;
+      db.promoBanners = db.promoBanners.map((b) => {
+        if (b.id !== id) return b;
+        updated = { ...b, ...patch };
+        return updated;
+      });
+      saveMockDb(db);
+      if (!updated) throw new Error("Hero banner not found");
+      return updated;
+    }
+    const res = await apiPatch<ApiResponse<PromoBanner>>(`/admin/banners/${id}`, { kind: "hero", ...patch });
+    return res.data;
+  },
+
+  async deleteHeroBanner(id: string): Promise<void> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      db.promoBanners = db.promoBanners.filter((b) => b.id !== id);
+      saveMockDb(db);
+      return;
+    }
+    await apiDelete<ApiResponse<{ deleted: boolean; id: string }>>(`/admin/banners/${id}?kind=hero`);
+  },
+
+  async createAdBanner(input: Omit<AdvertisementBanner, "id">): Promise<AdvertisementBanner> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      const created: AdvertisementBanner = { ...input, id: `ad-${crypto.randomUUID().slice(0, 6)}` };
+      db.adBanners.push(created);
+      saveMockDb(db);
+      return created;
+    }
+    const res = await apiPost<ApiResponse<AdvertisementBanner>>("/admin/banners", { kind: "ad", ...input });
+    return res.data;
+  },
+
+  async updateAdBanner(
+    id: string,
+    patch: Partial<Omit<AdvertisementBanner, "id">>,
+  ): Promise<AdvertisementBanner> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      let updated: AdvertisementBanner | null = null;
+      db.adBanners = db.adBanners.map((b) => {
+        if (b.id !== id) return b;
+        updated = { ...b, ...patch };
+        return updated;
+      });
+      saveMockDb(db);
+      if (!updated) throw new Error("Advertisement banner not found");
+      return updated;
+    }
+    const res = await apiPatch<ApiResponse<AdvertisementBanner>>(`/admin/banners/${id}`, {
+      kind: "ad",
+      ...patch,
+    });
+    return res.data;
+  },
+
+  async deleteAdBanner(id: string): Promise<void> {
+    if (isMockApiMode()) {
+      const db = getMockDb();
+      db.adBanners = db.adBanners.filter((b) => b.id !== id);
+      saveMockDb(db);
+      return;
+    }
+    await apiDelete<ApiResponse<{ deleted: boolean; id: string }>>(`/admin/banners/${id}?kind=ad`);
   },
 };
