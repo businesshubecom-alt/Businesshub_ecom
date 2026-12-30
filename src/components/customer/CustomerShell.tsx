@@ -68,6 +68,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const prevCartCount = useRef<number | null>(null);
+  const showNavbarSearch = pathname !== "/products";
 
   useEffect(() => {
     let active = true;
@@ -114,8 +115,8 @@ export function CustomerShell({ children }: { children: ReactNode }) {
     cn(
       "relative inline-flex items-center gap-1 rounded-[var(--radius-button)] px-3 py-1.5 text-sm font-medium transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blush",
       active
-        ? "bg-ink/65 text-white ring-1 ring-blush/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_12px_rgba(1,3,19,0.35)] after:absolute after:inset-x-2.5 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-crimson after:shadow-[0_0_8px_rgba(255,0,30,0.85)]"
-        : "text-blush/90 hover:bg-white/14 hover:text-white hover:ring-1 hover:ring-blush/20 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]",
+        ? "bg-crimson text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_rgba(255,0,30,0.34)]"
+        : "text-blush/90 hover:bg-white/14 hover:text-white",
     );
 
   const searchForm = (
@@ -296,7 +297,9 @@ export function CustomerShell({ children }: { children: ReactNode }) {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <div className="hidden min-w-0 flex-1 md:flex">{searchForm}</div>
+          {showNavbarSearch ? (
+            <div className="hidden min-w-0 flex-1 md:flex">{searchForm}</div>
+          ) : null}
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             <Link href="/account/wishlist" aria-label="Wishlist" className={iconLink}>
@@ -382,9 +385,11 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <div className={cn("relative px-4 transition-[padding] duration-200 md:hidden", scrolled ? "pb-2" : "pb-3")}>
-          {searchForm}
-        </div>
+        {showNavbarSearch ? (
+          <div className={cn("relative px-4 transition-[padding] duration-200 md:hidden", scrolled ? "pb-2" : "pb-3")}>
+            {searchForm}
+          </div>
+        ) : null}
 
         <nav
           aria-label="Primary categories"

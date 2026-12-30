@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, Gift, Share2, Users, Wallet } from "lucide-react";
+import { Copy, Gift, Mail, MessageCircle, Send, Share2, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { commissionService } from "@/services/commission.service";
 import { referralService, type ReferralDashboardData } from "@/services/referral.service";
@@ -11,13 +11,22 @@ import { DataTable } from "@/components/common/DataTable";
 import { LoadingSkeleton, PageHeader, StatCard } from "@/components/common/States";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function ReferralsPage() {
   const [data, setData] = useState<ReferralDashboardData | null>(null);
   const [commissions, setCommissions] = useState<CommissionRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [canNativeShare, setCanNativeShare] = useState(false);
 
   useEffect(() => {
+    setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
     void Promise.all([referralService.getMyReferrals(), commissionService.listRecords()]).then(([ref, comm]) => {
       setData(ref);
       setCommissions(comm);
@@ -26,11 +35,39 @@ export default function ReferralsPage() {
   }, []);
 
   const copyText = async (text: string, label: string) => {
-    await navigator.clipboard.writeText(text);
-    toast.success(`${label} copied`);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copied`);
+    } catch {
+      toast.error(`Unable to copy ${label.toLowerCase()}`);
+    }
   };
 
   if (loading || !data) return <LoadingSkeleton rows={5} />;
+
+  const shareText = `Join me on Bzness Hub and earn ₹50 referral credit! Use code ${data.referralCode}: ${data.referralLink}`;
+  const encodedUrl = encodeURIComponent(data.referralLink);
+  const encodedText = encodeURIComponent(shareText);
+  const encodedShortText = encodeURIComponent(
+    `Join me on Bzness Hub and earn ₹50 referral credit! Use code ${data.referralCode}`,
+  );
+
+  const openShareUrl = (url: string) => {
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleNativeShare = async () => {
+    try {
+      await navigator.share({
+        title: "Join Bzness Hub",
+        text: `Join me on Bzness Hub and earn ₹50 referral credit! Use code ${data.referralCode}`,
+        url: data.referralLink,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      toast.error("Unable to open device share menu");
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -51,14 +88,61 @@ export default function ReferralsPage() {
             <Button size="sm" onClick={() => void copyText(data.referralCode, "Referral code")}>
               <Copy className="size-3.5" /> Copy Code
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="border-white/25 bg-white/10 text-white hover:bg-white/20"
-              onClick={() => void copyText(data.referralLink, "Referral link")}
-            >
-              <Share2 className="size-3.5" /> Share Link
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                >
+                  <Share2 className="size-3.5" /> Share Link
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem
+                  onSelect={() => openShareUrl(`https://wa.me/?text=${encodedText}`)}
+                >
+                  <MessageCircle className="size-4" /> WhatsApp
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    openShareUrl(`https://t.me/share/url?url=${encodedUrl}&text=${encodedShortText}`)
+                  }
+                >
+                  <Send className="size-4" /> Telegram
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    openShareUrl(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`)
+                  }
+                >
+                  <Share2 className="size-4" /> Facebook
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    openShareUrl(`https://twitter.com/intent/tweet?text=${encodedShortText}&url=${encodedUrl}`)
+                  }
+                >
+                  <Share2 className="size-4" /> X (Twitter)
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    window.location.href = `mailto:?subject=${encodeURIComponent("Join Bzness Hub")}&body=${encodedText}`;
+                  }}
+                >
+                  <Mail className="size-4" /> Email
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {canNativeShare ? (
+                  <DropdownMenuItem onSelect={() => void handleNativeShare()}>
+                    <Share2 className="size-4" /> More Share Options…
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onSelect={() => void copyText(data.referralLink, "Referral link")}>
+                  <Copy className="size-4" /> Copy Link
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </section>

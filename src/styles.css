@@ -262,6 +262,26 @@
   }
 }
 
+@keyframes ad-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ad-marquee-track {
+  animation: ad-marquee-scroll 28s linear infinite;
+  will-change: transform;
+}
+
+.ad-marquee-viewport:hover .ad-marquee-track,
+.ad-marquee-viewport:focus-within .ad-marquee-track {
+  animation-play-state: paused;
+}
+
 .nav-gloss-sheen {
   animation: nav-gloss-sweep 8s ease-in-out infinite;
 }
@@ -310,8 +330,17 @@
   .animate-hero-up,
   .animate-cart-pop,
   .animate-heart-pop,
-  .nav-gloss-sheen {
+  .nav-gloss-sheen,
+  .ad-marquee-track {
     animation: none;
+  }
+
+  .ad-marquee-viewport {
+    overflow-x: auto;
+  }
+
+  .ad-marquee-duplicate {
+    display: none;
   }
 
   .reveal-fade-up {

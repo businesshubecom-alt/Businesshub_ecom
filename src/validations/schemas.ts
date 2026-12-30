@@ -129,72 +129,47 @@ export const contestSchema = z.object({
   contestDate: z.string().min(4, "Select contest date"),
 });
 
-export const VENDOR_BUSINESS_TYPES = [
-  "Individual",
-  "Proprietorship",
-  "Partnership",
-  "Private Limited (Pvt Ltd)",
-  "LLP",
-  "Public Limited",
-] as const;
+const safeHrefSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a destination link")
+  .refine(
+    (v) => v.startsWith("/") || v.startsWith("https://") || v.startsWith("http://"),
+    "Link must start with /, https://, or http://",
+  );
 
-export const vendorRegisterSchema = z
-  .object({
-    fullName: z.string().trim().min(2, "Enter your full name").max(100),
-    email: z.string().trim().email("Enter a valid email address"),
-    phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
-    businessName: z.string().trim().min(2, "Enter your business/store name").max(120),
-    businessType: z.enum(VENDOR_BUSINESS_TYPES),
-    businessAddress: z.string().trim().min(5, "Enter your business address").max(250),
-    city: z.string().trim().min(2, "Enter your city").max(80),
-    password: strongPassword,
-    confirmPassword: z.string(),
-  })
-  .refine((d) => d.password === d.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  });
+const safeImageUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (v) =>
+      v === "" ||
+      v.startsWith("/") ||
+      v.startsWith("https://") ||
+      v.startsWith("http://") ||
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(v),
+    "Please upload a valid PNG, JPG, WebP, or GIF image",
+  );
 
-export const vendorLoginSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
-    .min(5, "Enter your registered email or 10-digit mobile number")
-    .refine(
-      (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || /^[6-9]\d{9}$/.test(v),
-      "Enter a valid email address or 10-digit mobile number",
-    ),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+export const promoBannerSchema = z.object({
+  eyebrow: z.string().trim().min(2, "Enter eyebrow text").max(60),
+  title: z.string().trim().min(3, "Enter headline").max(120),
+  subtitle: z.string().trim().min(5, "Enter subtitle").max(260),
+  ctaLabel: z.string().trim().min(2, "Enter button label").max(40),
+  ctaHref: safeHrefSchema,
+  imageUrl: safeImageUrlSchema.refine((v) => v.length > 0, "Enter an image URL"),
+  sortOrder: z.coerce.number().int().min(1).max(999).default(1),
+  isActive: z.boolean().default(true),
 });
 
-export const vendorKycSchema = z.object({
-  storeName: z.string().trim().min(2, "Enter business/store name").max(120),
-  businessType: z.enum(VENDOR_BUSINESS_TYPES),
-  panNumber: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "Enter a valid 10-character PAN (e.g. ABCDE1234F)"),
-  gstNumber: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .optional()
-    .or(z.literal(""))
-    .refine(
-      (v) => !v || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(v),
-      "Enter a valid 15-character GSTIN or leave blank",
-    ),
-  address: z.string().trim().min(5, "Enter business address").max(250),
-  city: z.string().trim().min(2, "Enter city").max(80),
-  storeDescription: z.string().trim().min(10, "Describe your store & categories (min 10 chars)").max(500),
-  accountHolderName: z.string().trim().min(2, "Enter account holder name").max(120),
-  accountNumber: z.string().trim().regex(/^\d{8,20}$/, "Enter valid bank account number (8-20 digits)"),
-  ifscCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Enter valid 11-character IFSC code"),
-  bankName: z.string().trim().min(2, "Enter bank name").max(120),
-  upiId: z.string().trim().max(100).optional().or(z.literal("")),
+export const adBannerSchema = z.object({
+  badge: z.string().trim().min(2, "Enter badge text").max(60),
+  title: z.string().trim().min(3, "Enter headline").max(100),
+  description: z.string().trim().min(5, "Enter description").max(220),
+  ctaLabel: z.string().trim().min(2, "Enter button label").max(40),
+  ctaHref: safeHrefSchema,
+  imageUrl: safeImageUrlSchema.default(""),
+  theme: z.enum(["navy", "crimson", "royal", "ink"]).default("navy"),
+  sortOrder: z.coerce.number().int().min(1).max(999).default(1),
+  isActive: z.boolean().default(true),
 });

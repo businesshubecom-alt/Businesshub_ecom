@@ -16,10 +16,12 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   await ensureSeeded();
-  const [rawCategories, rawProducts, rawVendors] = await Promise.all([
+  const [rawCategories, rawProducts, rawVendors, rawHeroBanners, rawAdBanners] = await Promise.all([
     CategoryModel.find({}, { _id: 0 }).lean(),
     ProductModel.find({ approvalStatus: "approved" }, { _id: 0 }).lean(),
     VendorModel.find({ approvalStatus: "approved", accountStatus: "active" }, { _id: 0 }).lean(),
+    PromoBannerModel.find({ isActive: { $ne: false } }, { _id: 0 }).sort({ sortOrder: 1, id: 1 }).lean(),
+    AdBannerModel.find({ isActive: { $ne: false } }, { _id: 0 }).sort({ sortOrder: 1, id: 1 }).lean(),
   ]);
 
   const toPlain = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
@@ -37,6 +39,8 @@ export default async function HomePage() {
     (p) => activeCatIds.has(p.categoryId) && (!p.subcategoryId || activeCatIds.has(p.subcategoryId) || !catById.has(p.subcategoryId)),
   );
   const vendors = toPlain<Vendor[]>(rawVendors);
+  const heroBanners = toPlain<PromoBanner[]>(rawHeroBanners);
+  const adBanners = toPlain<AdvertisementBanner[]>(rawAdBanners);
 
   const featured = approved.filter((p) => p.isFeatured).slice(0, 4);
   const trending = approved.filter((p) => p.isTrending).slice(0, 4);
@@ -44,7 +48,8 @@ export default async function HomePage() {
 
   return (
     <HomeView
-      banners={mockPromoBanners}
+      banners={heroBanners}
+      adBanners={adBanners}
       categories={categories}
       featured={featured}
       trending={trending}

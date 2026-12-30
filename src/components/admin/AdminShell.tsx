@@ -10,6 +10,7 @@ import {
   Crown,
   FolderTree,
   Gift,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Package,

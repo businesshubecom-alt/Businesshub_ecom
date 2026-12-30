@@ -437,6 +437,37 @@ const ContestSchema = new Schema(
   { versionKey: false },
 );
 
+const PromoBannerSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true },
+    eyebrow: { type: String, required: true },
+    title: { type: String, required: true },
+    subtitle: { type: String, required: true },
+    ctaLabel: { type: String, required: true },
+    ctaHref: { type: String, required: true },
+    imageUrl: { type: String, required: true },
+    isActive: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 1 },
+  },
+  { versionKey: false },
+);
+
+const AdBannerSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true },
+    badge: { type: String, required: true },
+    title: { type: String, required: true },
+    description: { type: String, required: true },
+    ctaLabel: { type: String, required: true },
+    ctaHref: { type: String, required: true },
+    imageUrl: { type: String, default: "" },
+    theme: { type: String, enum: ["navy", "crimson", "royal", "ink"], default: "navy" },
+    isActive: { type: Boolean, default: true },
+    sortOrder: { type: Number, default: 1 },
+  },
+  { versionKey: false },
+);
+
 export const UserModel = createModel("User", UserSchema);
 export const RefreshTokenModel = createModel("RefreshToken", RefreshTokenSchema);
 export const AddressModel = createModel("Address", AddressSchema);
@@ -456,4 +487,5 @@ export const WalletTransactionModel = createModel("WalletTransaction", WalletTra
 export const WithdrawalModel = createModel("Withdrawal", WithdrawalSchema);
 export const SettlementModel = createModel("Settlement", SettlementSchema);
 export const ContestModel = createModel("Contest", ContestSchema);
-export const NotificationModel = createModel("Notification", NotificationSchema);
+export const PromoBannerModel = createModel("PromoBanner", PromoBannerSchema);
+export const AdBannerModel = createModel("AdBanner", AdBannerSchema);
