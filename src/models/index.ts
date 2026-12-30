@@ -487,5 +487,6 @@ export const WalletTransactionModel = createModel("WalletTransaction", WalletTra
 export const WithdrawalModel = createModel("Withdrawal", WithdrawalSchema);
 export const SettlementModel = createModel("Settlement", SettlementSchema);
 export const ContestModel = createModel("Contest", ContestSchema);
+export const NotificationModel = createModel("Notification", NotificationSchema);
 export const PromoBannerModel = createModel("PromoBanner", PromoBannerSchema);
 export const AdBannerModel = createModel("AdBanner", AdBannerSchema);

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { buildCategoryList, isCategoryEffectivelyActive } from "@/lib/category-helpers";
 import { ensureSeeded } from "@/lib/seed";
-import { CategoryModel, ProductModel, VendorModel } from "@/models";
-import { mockPromoBanners } from "@/services/mocks/db";
-import type { MasterProduct, Vendor } from "@/types";
+import { AdBannerModel, CategoryModel, ProductModel, PromoBannerModel, VendorModel } from "@/models";
+import type { AdvertisementBanner, MasterProduct, PromoBanner, Vendor } from "@/types";
 import { HomeView } from "@/components/customer/HomeView";
 
 export const dynamic = "force-dynamic";
