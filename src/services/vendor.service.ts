@@ -143,6 +143,7 @@ export const vendorService = {
 
   async applyAsVendor(input: {
     storeName: string;
+    businessType: string;
     storeDescription: string;
     contactEmail: string;
     contactPhone: string;

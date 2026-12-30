@@ -138,6 +138,16 @@ export const VENDOR_BUSINESS_TYPES = [
   "Public Limited",
 ] as const;
 
+export const vendorApplicationSchema = z.object({
+  storeName: z.string().trim().min(2, "Enter business/store name").max(120),
+  businessType: z.enum(VENDOR_BUSINESS_TYPES),
+  storeDescription: z.string().trim().max(500),
+  contactEmail: z.string().trim().email("Enter a valid contact email address"),
+  contactPhone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
+  address: z.string().trim().min(5, "Enter business address").max(250),
+  city: z.string().trim().min(2, "Enter city").max(80),
+});
+
 export const vendorRegisterSchema = z
   .object({
     fullName: z.string().trim().min(2, "Enter your full name").max(100),

@@ -7,7 +7,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FileCheck2 } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
+import { useAppDispatch, useAuth } from "@/hooks";
 import { vendorService } from "@/services/vendor.service";
+import { hydrateSession } from "@/store/slices/authSlice";
 import type { Vendor, VendorKycDocument } from "@/types";
 import { VENDOR_BUSINESS_TYPES, vendorKycSchema } from "@/validations/schemas";
 import { errMsg } from "@/utils/format";
@@ -24,6 +26,8 @@ import { Textarea } from "@/components/ui/textarea";
 type VendorKycValues = z.infer<typeof vendorKycSchema>;
 
 export default function VendorKycPage() {
+  const dispatch = useAppDispatch();
+  const { user } = useAuth();
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploads, setUploads] = useState<UploadedImage[]>([]);
@@ -101,14 +105,29 @@ export default function VendorKycPage() {
       }));
 
       const payload = { ...values, kycDocuments };
+      let currentVendor = vendor;
+      if (!currentVendor) {
+        currentVendor = await vendorService.applyAsVendor({
+          storeName: values.storeName,
+          businessType: values.businessType,
+          storeDescription: values.storeDescription,
+          contactEmail: user?.email ?? "",
+          contactPhone: user?.phone ?? "",
+          address: values.address,
+          city: values.city,
+        });
+        setVendor(currentVendor);
+        await dispatch(hydrateSession());
+      }
+
       const updated =
-        vendor?.kycStatus === "rejected"
+        currentVendor.kycStatus === "rejected"
           ? await vendorService.resubmitKyc(payload)
           : await vendorService.submitKyc(payload);
 
       setVendor(updated);
       toast.success(
-        vendor?.kycStatus === "rejected"
+        currentVendor.kycStatus === "rejected"
           ? "KYC resubmitted for Admin review"
           : "KYC submitted for Admin review",
       );
