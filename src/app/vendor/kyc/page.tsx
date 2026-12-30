@@ -7,7 +7,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FileCheck2 } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
+import { useAppDispatch, useAuth } from "@/hooks";
 import { vendorService } from "@/services/vendor.service";
+import { hydrateSession } from "@/store/slices/authSlice";
 import type { Vendor, VendorKycDocument } from "@/types";
 import { VENDOR_BUSINESS_TYPES, vendorKycSchema } from "@/validations/schemas";
 import { errMsg } from "@/utils/format";
@@ -24,6 +26,8 @@ import { Textarea } from "@/components/ui/textarea";
 type VendorKycValues = z.infer<typeof vendorKycSchema>;
 
 export default function VendorKycPage() {
+  const dispatch = useAppDispatch();
+  const { user } = useAuth();
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploads, setUploads] = useState<UploadedImage[]>([]);
@@ -72,7 +76,15 @@ export default function VendorKycPage() {
           setValue("bankName", v.bankDetails?.bankName ?? "");
           setValue("upiId", v.bankDetails?.upiId ?? "");
           if (v.kycDocuments?.length) {
-            setUploads(v.kycDocuments.map((d) => ({ url: d.url, publicId: d.publicId || d.id })));
+            setUploads(
+              v.kycDocuments.map((d) => ({
+                url: d.url,
+                publicId: d.publicId || d.id,
+                fileName: d.name,
+                ...(d.mimeType !== undefined ? { mimeType: d.mimeType } : {}),
+                ...(d.sizeBytes !== undefined ? { sizeBytes: d.sizeBytes } : {}),
+              })),
+            );
           }
         }
       } catch (error) {
@@ -92,23 +104,37 @@ export default function VendorKycPage() {
     try {
       const kycDocuments: VendorKycDocument[] = uploads.map((u, idx) => ({
         id: `kyc-${Date.now()}-${idx}`,
-        name: `KYC Document ${idx + 1}`,
+        name: u.fileName || `KYC Document ${idx + 1}`,
         docType: "supporting",
         url: u.url,
         publicId: u.publicId,
+        ...(u.mimeType !== undefined ? { mimeType: u.mimeType } : {}),
+        ...(u.sizeBytes !== undefined ? { sizeBytes: u.sizeBytes } : {}),
         verified: false,
         uploadedAt: new Date().toISOString(),
       }));
 
       const payload = { ...values, kycDocuments };
+      const currentVendor = await vendorService.applyAsVendor({
+        storeName: values.storeName,
+        businessType: values.businessType,
+        storeDescription: values.storeDescription,
+        contactEmail: vendor?.contactEmail ?? user?.email ?? "",
+        contactPhone: vendor?.contactPhone ?? user?.phone ?? "",
+        address: values.address,
+        city: values.city,
+      });
+      setVendor(currentVendor);
+      await dispatch(hydrateSession());
+
       const updated =
-        vendor?.kycStatus === "rejected"
+        currentVendor.kycStatus === "rejected"
           ? await vendorService.resubmitKyc(payload)
           : await vendorService.submitKyc(payload);
 
       setVendor(updated);
       toast.success(
-        vendor?.kycStatus === "rejected"
+        currentVendor.kycStatus === "rejected"
           ? "KYC resubmitted for Admin review"
           : "KYC submitted for Admin review",
       );
@@ -260,12 +286,12 @@ export default function VendorKycPage() {
           </div>
 
           <div className="border-t pt-4 sm:col-span-2">
-            <Label className="mb-2 block">Supporting KYC Documents (Images or PDF, max 5 MB each)</Label>
+            <Label className="mb-2 block">Supporting KYC Documents (Any file type, max 5 MB each)</Label>
             <CloudinaryUploader
               folder="vendor-kyc"
               multiple
               maxImages={5}
-              allowPdf
+              allowAnyFile
               value={uploads}
               onChange={setUploads}
               label="Upload KYC documents"

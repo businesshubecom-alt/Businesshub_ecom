@@ -12,6 +12,15 @@ export interface CloudinarySignatureResponse {
 export interface UploadedImage {
   url: string;
   publicId: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+}
+
+export type CloudinaryResourceType = "image" | "raw";
+
+export function getCloudinaryResourceType(mimeType: string): CloudinaryResourceType {
+  return mimeType.startsWith("image/") ? "image" : "raw";
 }
 
 function readFileAsDataUrl(file: Blob): Promise<string> {
@@ -20,15 +29,15 @@ function readFileAsDataUrl(file: Blob): Promise<string> {
     reader.onload = () =>
       typeof reader.result === "string"
         ? resolve(reader.result)
-        : reject(new Error("Unable to read image file"));
-    reader.onerror = () => reject(new Error("Unable to read image file"));
+        : reject(new Error("Unable to read selected file"));
+    reader.onerror = () => reject(new Error("Unable to read selected file"));
     reader.readAsDataURL(file);
   });
 }
 
 /**
- * Converts PNG/JPEG/BMP images to WebP in the browser before upload.
- * Skips PDFs, GIFs (preserves animation), and non-browser environments.
+ * Converts supported images to WebP before upload.
+ * Skips non-images, GIFs (preserves animation), and non-browser environments.
  */
 export async function convertImageToWebp(
   file: File,
@@ -98,23 +107,18 @@ export function getOptimizedImageUrl(url: string | null | undefined, width = 600
 }
 
 /**
- * Uploads an image (auto-converted to WebP) or PDF directly to Cloudinary using a backend-generated signature.
+ * Uploads an image (auto-converted to WebP) or supported document directly to Cloudinary.
  * Cloudinary API secrets remain strictly on the backend.
  */
 export async function uploadToCloudinary(
   file: File,
   folder: string,
   onProgress?: (percent: number) => void,
-  options?: { allowPdf?: boolean; convertToWebp?: boolean },
+  options?: { allowAnyFile?: boolean; convertToWebp?: boolean },
 ): Promise<UploadedImage> {
   const isImage = file.type.startsWith("image/");
-  const isPdf = file.type === "application/pdf";
-  if (!isImage && !(options?.allowPdf && isPdf)) {
-    throw new Error(
-      options?.allowPdf
-        ? "Please select a valid image (PNG, JPG, WebP) or PDF file."
-        : "Please select a valid image file (PNG, JPG, WebP).",
-    );
+  if (!isImage && !options?.allowAnyFile) {
+    throw new Error("Please select a valid image file (PNG, JPG, WebP).");
   }
   if (file.size > 5 * 1024 * 1024) {
     throw new Error("File must be smaller than 5 MB.");
@@ -130,6 +134,9 @@ export async function uploadToCloudinary(
     return {
       url: dataUrl,
       publicId: `mock/${folder}/${crypto.randomUUID()}`,
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
     };
   }
 
@@ -146,7 +153,7 @@ export async function uploadToCloudinary(
   formData.append("folder", sig.folder);
 
   const cloudName = sig.cloudName || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const resourceType = isPdf ? "raw" : "image";
+  const resourceType = getCloudinaryResourceType(file.type);
   try {
     const response = await axios.post<{ secure_url: string; public_id: string }>(
       `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
@@ -163,6 +170,9 @@ export async function uploadToCloudinary(
     return {
       url: response.data.secure_url,
       publicId: response.data.public_id,
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
     };
   } catch (error) {
     if (axios.isAxiosError(error)) {
@@ -173,7 +183,10 @@ export async function uploadToCloudinary(
   }
 }
 
-export async function deleteFromCloudinary(publicId: string): Promise<void> {
+export async function deleteFromCloudinary(
+  publicId: string,
+  resourceType: CloudinaryResourceType = "image",
+): Promise<void> {
   if (isMockApiMode() || publicId.startsWith("mock/")) return;
-  await apiPost("/uploads/cloudinary-delete", { publicId });
+  await apiPost("/uploads/cloudinary-delete", { publicId, resourceType });
 }

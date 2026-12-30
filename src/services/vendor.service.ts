@@ -143,6 +143,7 @@ export const vendorService = {
 
   async applyAsVendor(input: {
     storeName: string;
+    businessType: string;
     storeDescription: string;
     contactEmail: string;
     contactPhone: string;
@@ -153,20 +154,30 @@ export const vendorService = {
       const db = getMockDb();
       const user = getMockCurrentUser();
       if (!user) throw new Error("Please sign in first");
+      user.role = "vendor";
+      user.roles = Array.from(new Set([...user.roles, "vendor"]));
+      const existing = db.vendors.find((v) => v.userId === user.id);
+      if (existing) {
+        saveMockDb(db);
+        return existing;
+      }
+
       const created: Vendor = {
         id: `vendor-${crypto.randomUUID().slice(0, 6)}`,
         userId: user.id,
         vendorCode: `VND-${Math.floor(2000 + Math.random() * 7999)}`,
         storeName: input.storeName,
         storeSlug: input.storeName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        businessType: input.businessType,
         storeDescription: input.storeDescription,
         logoUrl: null,
         contactEmail: input.contactEmail,
         contactPhone: input.contactPhone,
         address: input.address,
         city: input.city,
-        approvalStatus: "pending",
-        accountStatus: "active",
+        approvalStatus: "pending_kyc",
+        kycStatus: "pending_kyc",
+        accountStatus: "pending_kyc",
         kycDocuments: [],
         ratingAvg: 0,
         totalSalesPaise: 0,
