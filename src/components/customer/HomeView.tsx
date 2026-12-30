@@ -97,6 +97,7 @@ export function HomeView({
   const [hovered, setHovered] = useState(false);
   const [focusedWithin, setFocusedWithin] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -472,7 +473,12 @@ export function HomeView({
 
         {/* Categories */}
         <RevealSection id="categories" className="mt-12 scroll-mt-28">
-          {(visible) => (
+          {(visible) => {
+            const hasMoreCategories = categories.length > 4;
+            const visibleCategories =
+              showAllCategories || !hasMoreCategories ? categories : categories.slice(0, 4);
+
+            return (
             <>
               <div className="mb-5 flex items-end justify-between gap-4">
                 <div>
@@ -483,12 +489,23 @@ export function HomeView({
                     Browse curated departments from independent stores.
                   </p>
                 </div>
-                <Link href="/products" className="shrink-0 text-sm font-semibold text-royal hover:underline">
-                  Explore all →
-                </Link>
+                {hasMoreCategories ? (
+                  <button
+                    type="button"
+                    aria-expanded={showAllCategories}
+                    onClick={() => setShowAllCategories((prev) => !prev)}
+                    className="shrink-0 cursor-pointer text-sm font-semibold text-royal hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+                  >
+                    {showAllCategories ? "Show less" : `Explore all (${categories.length}) →`}
+                  </button>
+                ) : (
+                  <Link href="/products" className="shrink-0 text-sm font-semibold text-royal hover:underline">
+                    Explore all →
+                  </Link>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {categories.map((cat, index) => {
+                {visibleCategories.map((cat, index) => {
                   const categoryImage = getCategoryImage(cat.slug);
                   return (
                     <div
@@ -527,7 +544,8 @@ export function HomeView({
                 })}
               </div>
             </>
-          )}
+            );
+          }}
         </RevealSection>
 
         {/* Featured Products Grid */}
