@@ -63,16 +63,35 @@ const AddressSchema = new Schema(
   { versionKey: false },
 );
 
+const CategoryAttributeSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    label: { type: String, required: true, trim: true },
+    type: { type: String, enum: ["text", "number", "select", "boolean"], default: "text" },
+    required: { type: Boolean, default: false },
+    options: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
 const CategorySchema = new Schema(
   {
-    id: { type: String, required: true, unique: true },
-    name: { type: String, required: true },
-    slug: { type: String, required: true, unique: true },
-    imageUrl: { type: String },
+    id: { type: String, required: true, unique: true, index: true },
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
+    parentCategory: { type: String, default: null, index: true },
+    imageUrl: { type: String, default: "" },
+    image: { type: String, default: "" },
+    description: { type: String, default: "" },
+    attributes: { type: [CategoryAttributeSchema], default: [] },
+    isActive: { type: Boolean, default: true, index: true },
+    displayOrder: { type: Number, default: 0, index: true },
     subcategories: {
       type: [new Schema({ id: String, name: String, slug: String }, { _id: false })],
       default: [],
     },
+    createdAt: { type: String, default: () => new Date().toISOString() },
+    updatedAt: { type: String, default: null },
   },
   { versionKey: false },
 );
@@ -206,12 +225,13 @@ const ProductSchema = new Schema(
     categoryId: { type: String, required: true, index: true },
     categoryName: { type: String, required: true },
     categorySlug: { type: String, required: true, index: true },
-    subcategoryId: { type: String },
+    subcategoryId: { type: String, index: true },
     subcategoryName: { type: String },
     brandId: { type: String, required: true },
     brandName: { type: String, required: true },
     images: { type: [String], default: [] },
     specifications: { type: Schema.Types.Mixed, default: {} },
+    attributes: { type: Schema.Types.Mixed, default: {} },
     variants: { type: [Schema.Types.Mixed], default: [] },
     offers: { type: [Schema.Types.Mixed], default: [] },
     reviews: { type: [Schema.Types.Mixed], default: [] },
@@ -226,6 +246,8 @@ const ProductSchema = new Schema(
   },
   { versionKey: false },
 );
+ProductSchema.index({ approvalStatus: 1, categoryId: 1, createdAt: -1 });
+ProductSchema.index({ approvalStatus: 1, subcategoryId: 1, soldCount: -1 });
 
 const CartSchema = new Schema(
   {

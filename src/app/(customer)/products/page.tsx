@@ -89,10 +89,26 @@ function ProductsCatalogueContent() {
   const [sort, setSort] = useState<SortOption>(urlSort);
   const [page, setPage] = useState(1);
 
-  const debouncedQ = useDebounce(q, 250);
+  const debouncedQ = useDebounce(q, 300);
+  const debouncedMinPrice = useDebounce(minPrice, 350);
+  const debouncedMaxPrice = useDebounce(maxPrice, 350);
 
   useEffect(() => {
-    void Promise.all([categoryService.listCategories(), categoryService.listBrands()]).then(([cats, brs]) => {
+    const params = new URLSearchParams(window.location.search);
+    const initialQ = params.get("q");
+    const initialCat = params.get("category");
+    const initialSub = params.get("subcategory");
+    const initialSort = params.get("sort");
+    if (initialQ) setQ(initialQ);
+    if (initialCat) setCategory(initialCat);
+    if (initialSub) setSubcategory(initialSub);
+    if (initialSort === "popular" || initialSort === "rating" || initialSort === "price_asc" || initialSort === "price_desc") {
+      setSort(initialSort);
+    }
+    void Promise.all([
+      categoryService.listCategories({ includeInactive: false }),
+      categoryService.listBrands(),
+    ]).then(([cats, brs]) => {
       setCategories(cats);
       setBrands(brs);
     });
@@ -122,8 +138,8 @@ function ProductsCatalogueContent() {
         ...(category !== "all" ? { category } : {}),
         ...(subcategory !== "all" ? { subcategory } : {}),
         ...(brand !== "all" ? { brand } : {}),
-        ...(minPrice ? { minPrice: Number(minPrice) } : {}),
-        ...(maxPrice ? { maxPrice: Number(maxPrice) } : {}),
+        ...(debouncedMinPrice ? { minPrice: Number(debouncedMinPrice) } : {}),
+        ...(debouncedMaxPrice ? { maxPrice: Number(debouncedMaxPrice) } : {}),
         inStockOnly,
         sort,
         page,
@@ -139,7 +155,7 @@ function ProductsCatalogueContent() {
     return () => {
       active = false;
     };
-  }, [debouncedQ, category, subcategory, brand, minPrice, maxPrice, inStockOnly, sort, page]);
+  }, [debouncedQ, category, subcategory, brand, debouncedMinPrice, debouncedMaxPrice, inStockOnly, sort, page]);
 
   const activeCategoryObj = categories.find((c) => c.slug === category);
   const activeSubcategoryObj = activeCategoryObj?.subcategories.find((s) => s.id === subcategory);
@@ -250,22 +266,18 @@ function ProductsCatalogueContent() {
               </Select>
             </div>
 
-            {activeCategoryObj && activeCategoryObj.subcategories.length > 0 ? (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-secondary">Subcategory</Label>
-                <Select value={subcategory} onValueChange={(v) => { setSubcategory(v); setPage(1); }}>
-                  <SelectTrigger className="bg-surface shadow-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Subcategories</SelectItem>
-                    {activeCategoryObj.subcategories.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={(v) => { setCategory(v); setSubcategory("all"); setPage(1); }}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {categories.filter((c) => !c.parentCategory).map((cat) => (
+                  <SelectItem key={cat.id} value={cat.slug}>{cat.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-secondary">Brand</Label>

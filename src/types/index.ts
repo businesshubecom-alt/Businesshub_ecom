@@ -36,18 +36,41 @@ export interface Address {
   isDefault: boolean;
 }
 
+export type CategoryAttributeType = "text" | "number" | "select" | "boolean";
+
+export interface CategoryAttribute {
+  name: string;
+  label: string;
+  type: CategoryAttributeType;
+  required: boolean;
+  options?: string[];
+}
+
 export interface Subcategory {
   id: string;
   name: string;
   slug: string;
+  parentCategory?: string | null;
+  isActive?: boolean;
+  productCount?: number;
 }
 
 export interface Category {
   id: string;
   name: string;
   slug: string;
+  parentCategory?: string | null;
   imageUrl?: string;
+  image?: string;
+  description?: string;
+  attributes?: CategoryAttribute[];
+  isActive?: boolean;
+  displayOrder?: number;
   subcategories: Subcategory[];
+  productCount?: number;
+  children?: Category[];
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 export interface Brand {
@@ -107,6 +130,7 @@ export interface MasterProduct {
   brandName: string;
   images: string[];
   specifications: Record<string, string>;
+  attributes?: Record<string, string | number | boolean>;
   variants: ProductVariant[];
   offers: VendorOffer[];
   reviews: ProductReview[];
