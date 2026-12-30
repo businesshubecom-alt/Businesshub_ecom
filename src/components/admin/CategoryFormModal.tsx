@@ -312,7 +312,11 @@ export function CategoryFormModal({
                           <SelectItem value="text">Text</SelectItem>
                           <SelectItem value="number">Number</SelectItem>
                           <SelectItem value="select">Select Dropdown</SelectItem>
+                          <SelectItem value="multiselect">Multi-Select</SelectItem>
+                          <SelectItem value="radio">Radio Options</SelectItem>
+                          <SelectItem value="checkbox">Checkbox</SelectItem>
                           <SelectItem value="boolean">Yes / No</SelectItem>
+                          <SelectItem value="date">Date</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

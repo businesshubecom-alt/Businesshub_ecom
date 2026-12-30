@@ -73,9 +73,12 @@ export const categoryAttributeSchema = z.object({
     .max(50)
     .regex(/^[a-zA-Z0-9_]+$/, "Attribute key may contain letters, numbers, and underscores"),
   label: z.string().trim().min(1, "Attribute label is required").max(80),
-  type: z.enum(["text", "number", "select", "boolean"]),
+  type: z.enum(["text", "number", "select", "boolean", "checkbox", "radio", "date", "multiselect"]),
   required: z.boolean().default(false),
   options: z.array(z.string().trim().min(1)).default([]),
+  unit: z.string().trim().max(30).optional().default(""),
+  placeholder: z.string().trim().max(100).optional().default(""),
+  attributeSet: z.string().trim().max(80).optional().default(""),
 });
 
 export const categorySchema = z.object({
@@ -253,3 +256,137 @@ export const adBannerSchema = z.object({
   sortOrder: z.coerce.number().int().min(1).max(999).default(1),
   isActive: z.boolean().default(true),
 });
+
+export const productSettingsSchema = z.object({
+  taxClasses: z
+    .array(
+      z.object({
+        code: z.string().trim().min(1),
+        label: z.string().trim().min(1),
+        gstPercent: z.coerce.number().min(0).max(100),
+      }),
+    )
+    .min(1),
+  defaultCommissionPercent: z.coerce.number().min(0).max(80),
+  tcsPercent: z.coerce.number().min(0).max(10).default(1),
+  tdsPercent: z.coerce.number().min(0).max(10).default(0.1),
+  taxMode: z.enum(["inclusive", "exclusive"]).default("inclusive"),
+  returnPolicies: z
+    .array(
+      z.object({
+        code: z.string().trim().min(1),
+        label: z.string().trim().min(1),
+        days: z.coerce.number().int().min(0).max(90),
+        refundEligible: z.boolean().default(true),
+      }),
+    )
+    .min(1),
+  hsnCodes: z
+    .array(
+      z.object({
+        code: z.string().trim().min(2),
+        description: z.string().trim().min(1),
+        defaultGstPercent: z.coerce.number().min(0).max(100),
+      }),
+    )
+    .default([]),
+  autoApproveProducts: z.boolean().default(false),
+});
+
+export const attributeSetSchema = z.object({
+  name: z.string().trim().min(2, "Enter attribute set name").max(80),
+  slug: z.string().trim().max(100).optional(),
+  description: z.string().trim().max(240).optional(),
+  categoryIds: z.array(z.string()).default([]),
+  isActive: z.boolean().default(true),
+});
+
+export const productVariantSchema = z.object({
+  id: z.string().optional(),
+  sku: z.string().trim().min(2, "Variant SKU required").max(60),
+  label: z.string().trim().min(1, "Variant label required").max(120),
+  attributes: z.record(z.string(), z.string()).default({}),
+  mrpRupees: z.coerce.number().min(0).optional(),
+  priceRupees: z.coerce.number().positive("Variant price must be > 0"),
+  stock: z.coerce.number().int().min(0),
+  imageUrl: z.string().trim().optional(),
+  imagePublicId: z.string().trim().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const fullProductSchema = z
+  .object({
+    submitAction: z.enum(["draft", "submit"]).default("submit"),
+    isEnabled: z.boolean().default(true),
+    attributeSetId: z.string().trim().optional().default(""),
+    name: z.string().trim().min(2, "Product name is required").max(180),
+    slug: z.string().trim().max(140).optional().default(""),
+    sku: z.string().trim().max(60).optional().default(""),
+    categoryId: z.string().trim().min(1, "Select a category"),
+    subcategoryId: z.string().trim().optional().default(""),
+    brandId: z.string().trim().min(1, "Select a brand"),
+    shortDescription: z.string().trim().max(4000).optional().default(""),
+    fullDescription: z.string().trim().max(30000).optional().default(""),
+    taxClass: z.string().trim().min(1, "Select a tax class").default("GST_18"),
+    mrpRupees: z.coerce.number().min(0, "MRP cannot be negative"),
+    sellingPriceRupees: z.coerce.number().positive("Selling price must be greater than 0"),
+    quantity: z.coerce.number().int().min(0, "Quantity cannot be negative"),
+    stockStatus: z.enum(["in_stock", "out_of_stock", "preorder"]).default("in_stock"),
+    lowStockThreshold: z.coerce.number().int().min(0).max(10000).default(5),
+    hsnCode: z.string().trim().max(20).optional().default(""),
+    weightGrams: z.coerce.number().min(0).max(500000).default(250),
+    purchaseLimitPerCustomer: z.coerce.number().int().min(1).max(1000).default(10),
+    warehouse: z.string().trim().max(120).optional().default("Primary Warehouse"),
+    visibility: z.enum(["catalog", "search", "both", "hidden"]).default("both"),
+    countryOfManufacture: z.string().trim().min(2).max(80).default("India"),
+    returnPolicyCode: z.string().trim().optional().default("RETURN_7D"),
+    refundEligible: z.boolean().default(true),
+    regardingPrizeMoney: z.boolean().default(false),
+    deliveryChargeRupees: z.coerce.number().min(0).default(0),
+    estimatedDeliveryDays: z.string().trim().max(40).default("2–4 days"),
+    attributes: z.record(z.string(), z.unknown()).default({}),
+    variants: z.array(productVariantSchema).default([]),
+    featuredImage: z
+      .object({
+        url: z.string().trim().min(1),
+        publicId: z.string().trim().optional().default(""),
+      })
+      .nullable()
+      .optional(),
+    imageAssets: z
+      .array(
+        z.object({
+          id: z.string(),
+          url: z.string().trim().min(1),
+          publicId: z.string().trim().optional().default(""),
+          sortOrder: z.number().int().min(0).default(0),
+          isFeatured: z.boolean().default(false),
+        }),
+      )
+      .default([]),
+    video: z
+      .object({
+        url: z.string().trim(),
+        publicId: z.string().trim().optional().default(""),
+      })
+      .nullable()
+      .optional(),
+    relatedProductIds: z.array(z.string()).max(10, "Max 10 related products").default([]),
+    upSellProductIds: z.array(z.string()).max(10, "Max 10 up-sell products").default([]),
+    crossSellProductIds: z.array(z.string()).max(10, "Max 10 cross-sell products").default([]),
+    seo: z
+      .object({
+        metaTitle: z.string().trim().max(60, "Meta Title max 60 characters").optional().default(""),
+        metaKeywords: z.string().trim().max(250, "Meta Keywords max 250 characters").optional().default(""),
+        metaDescription: z.string().trim().max(150, "Meta Description max 150 characters").optional().default(""),
+        canonicalUrl: z.string().trim().max(300).optional().default(""),
+      })
+      .default({ metaTitle: "", metaKeywords: "", metaDescription: "", canonicalUrl: "" }),
+    remarks: z.string().trim().max(300).optional().default(""),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+    vendorId: z.string().trim().optional(),
+  })
+  .refine((d) => d.mrpRupees === 0 || d.mrpRupees >= d.sellingPriceRupees, {
+    message: "MRP must be greater than or equal to Selling Price",
+    path: ["mrpRupees"],
+  });
